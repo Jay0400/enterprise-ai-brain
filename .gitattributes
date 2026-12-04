@@ -1,0 +1,2 @@
+# Always store and check out text files with LF (Docker and shell scripts break on CRLF).
+* text=auto eol=lf
