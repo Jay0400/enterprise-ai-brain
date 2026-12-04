@@ -34,9 +34,9 @@ uv run ruff format --check . && uv run ruff check . && uv run mypy app && uv run
 
 ## Phase 2 tasks
 
-### - [ ] T00: Walking skeleton (repo, tooling, health, CI)
+### - [x] T00: Walking skeleton (repo, tooling, health, CI)
 
-> **Progress (2026-12-04):** all local acceptance checks pass (see WORKLOG). Still open: the first green CI run on GitHub, which needs the repo created and pushed (waiting on user permission).
+> **Done 2026-12-04.** Local checks and GitHub CI are green (run 47275770833 on `Jay0400/enterprise-ai-brain`). See WORKLOG.
 
 
 - **Story:** As the developer, I can start the app and database with one command and see a healthy `/health`.

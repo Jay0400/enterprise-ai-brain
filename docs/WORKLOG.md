@@ -6,7 +6,7 @@ Newest entry first. Only what actually happened. Metrics come from real command 
 
 ### 2026-12-04: [T00] Walking skeleton (repo, tooling, health, CI)
 
-- **Status:** In progress. Every local check passes; the first GitHub CI run is still pending because the repo hasn't been created or pushed (needs user permission).
+- **Status:** Done (local checks and GitHub CI green on 2026-12-04)
 - **Built:**
   - FastAPI app factory (`app/factory.py`) and entry point (`app/main.py`).
   - Settings validated at startup: a missing or invalid variable logs a JSON `config_error` naming the field (never its value) and exits with code 1.
@@ -29,6 +29,9 @@ Newest entry first. Only what actually happened. Metrics come from real command 
   - Warning `StarletteDeprecationWarning: Using httpx with starlette.testclient is deprecated; install httpx2 instead.`: user approved `httpx2`. Checked it on PyPI first (2.17.1, BSD-3-Clause, source github.com/pydantic/httpx2, 26 releases) because a new package name can be a typosquat. Swapped it in as the dev dependency.
   - After the swap, the log-privacy test failed again: `httpx2` logs full URLs under its own logger name `httpx2`. Fixed by also holding `httpx2` and `httpcore2` at WARNING.
   - `uv remove --dev httpx` failed with `failed to remove directory ...\.venv\Lib\site-packages\httpx-0.29.0.dist-info\licenses: Access is denied. (os error 5)`. The repo is inside a OneDrive-synced folder, which locks files in `.venv`. `pyproject.toml` and `uv.lock` were updated (`uv lock`: "Removed httpx v0.29.0"), but the local `.venv` still holds the old package. Resolved after user decision: the virtualenv now lives at `C:/Users/jaykarki/.venvs/enterprise-ai-brain`, set per project via `UV_PROJECT_ENVIRONMENT` in the git-ignored `.vscode/settings.json` terminal env. A user-wide variable was rejected because every uv project on the machine would share one environment. The first `uv sync` there failed with `The cloud operation cannot be performed on a file with incompatible hardlinks. (os error 396)`: OneDrive had tagged uv-cache files hardlinked into the old `.venv`. Fixed with `UV_LINK_MODE=copy`. Old `.venv` deleted.
+  - First CI run (47275436634) failed at "Set up job": `Unable to resolve action astral-sh/setup-uv@v10, unable to find version v10`. That project publishes only full version tags. Fixed by pinning both actions to exact commit SHAs (checkout v7.0.1 = 3d3c42e, setup-uv v10.4.2 = 36300ba), which is also safer than movable tags. Also added `.gitattributes` (`* text=auto eol=lf`) after Git warned about CRLF conversion.
+  - Wrong GitHub account: the repo was first created and pushed under `jay-karki`, the GitHub CLI's active account, which turned out to be the user's company account. The AI didn't check whose account it was before creating the repo. Fixed by creating the private repo `Jay0400/enterprise-ai-brain` on the user's personal account and repointing `origin`. A repo-local git credential helper fetches that account's token from the keyring at push time; the token is not stored in git config, and the CLI's active account was left unchanged. Still open: the user deletes `jay-karki/enterprise-ai-brain` (the CLI token lacks the `delete_repo` scope, and deletion is irreversible).
+  - User asked that commits carry no Claude attribution or mention. Commits use the repo-local identity `jay0400`.
 - **Verification:**
   - `uv run ruff format --check .`: "25 files already formatted".
   - `uv run ruff check .`: "All checks passed!"
@@ -39,7 +42,7 @@ Newest entry first. Only what actually happened. Metrics come from real command 
   - `docker compose build app && docker compose up -d`, then `curl -H 'X-Request-ID: smoke-1' http://127.0.0.1:8010/health`: `200 {"status":"ok","db":"ok"}`. The app log showed a JSON line with `"request_id": "smoke-1"`. Docker health status: `healthy`. Container user: `appuser`.
   - `docker run --rm -e DATABASE_URL= enterprise-ai-brain-app`: JSON log `"Missing or invalid environment variables: DATABASE_URL (value_error)"`, container exit code 1.
   - Throwaway container plus `pg_available_extensions`: `pg_search|0.27.1`, `vector|0.8.6`. The image sets `PG_VERSION=18.7-1.pgdg13+5`. Also covered by `test_required_extensions_are_available`.
-  - GitHub CI: not run yet (no remote).
+  - GitHub CI on the private repo `Jay0400/enterprise-ai-brain`, run 47275770833 (commit 85e9056): `conclusion=success`. Jobs "Format, lint, typecheck, test": success; "Docker image builds": success.
 - **Metrics:**
   - Test suite: 6.17 s for 20 tests (was 168.94 s before the IPv4 fix).
   - App image: 259 MB.
@@ -52,8 +55,8 @@ Newest entry first. Only what actually happened. Metrics come from real command 
   - Windows reserves port ranges (seen with `netsh interface ipv4 show excludedportrange protocol=tcp`), so a random high port can fail to bind.
   - Testing what the logs contain catches real privacy bugs: `httpx` and `httpx2` both log full URLs, query strings included, at INFO.
   - A project inside a OneDrive-synced folder fights with tools that rewrite many files (`.venv`): sync locks block uninstalls.
-- **Next:** With user permission: first commit, create the GitHub repo `enterprise-ai-brain`, push, confirm CI is green, and close T00. Then T01 (install Ollama; model spike).
-- **Resume note:** none yet (task not closed until CI is green)
+- **Next:** T01, the local model spike (user installs Ollama first). The user deletes the mistaken copy on the company account (see Problems).
+- **Resume note:** Set up a FastAPI service skeleton with fail-fast config validation, structured JSON logs with request IDs, a DB readiness check, a multi-stage non-root Docker image, and GitHub Actions CI (lint, strict type checking, 20 tests against Postgres with pg_search and pgvector).
 
 ---
 
