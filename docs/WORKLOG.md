@@ -1,0 +1,112 @@
+# Work Log: Enterprise AI Brain (core)
+
+Newest entry first. Only what actually happened. Metrics come from real command output, with the command used. "not measured" when there is no number.
+
+---
+
+### 2026-12-04: [T00] Walking skeleton (repo, tooling, health, CI)
+
+- **Status:** In progress. Every local check passes; the first GitHub CI run is still pending because the repo hasn't been created or pushed (needs user permission).
+- **Built:**
+  - FastAPI app factory (`app/factory.py`) and entry point (`app/main.py`).
+  - Settings validated at startup: a missing or invalid variable logs a JSON `config_error` naming the field (never its value) and exits with code 1.
+  - Structured JSON logging (structlog; uvicorn logs routed through it).
+  - Pure-ASGI middleware: request IDs (valid incoming IDs reused, invalid ones replaced), one log line per request (path only, no query string), last-resort generic 500.
+  - Centralized error handlers with one error shape; `/health` checks the DB with connect and statement timeouts.
+  - Containers and CI: multi-stage Dockerfile (non-root user, image 259 MB); `docker-compose.yml` (ParadeDB `db` + `app`, both bound to 127.0.0.1); `.env.example`; GitHub Actions workflow (format, lint, typecheck, tests against a ParadeDB service container, Docker build). Branch renamed `master` to `main`.
+- **Tech used:** Python 3.12.16, uv 0.13.6, FastAPI, uvicorn 0.55.0, httpx2 2.17.1 (test client), pydantic-settings, structlog 26.1.0, SQLAlchemy 2, psycopg 3, ruff, mypy (strict), pytest, Docker 29.6.1, ParadeDB `0.27.1-pg18`.
+- **Decisions:**
+  - Pinned `paradedb/paradedb:0.27.1-pg18`, the latest release and the Postgres 18 line used in ParadeDB's docs. Rejected `latest` (not reproducible).
+  - App factory separated from the entry point, so tests build apps with explicit settings and the entry point can fail fast. Rejected: a single module that creates the app on import (tests would need real env vars).
+  - Pure ASGI middleware instead of `BaseHTTPMiddleware`. It also catches unexpected errors itself, so the 500 response carries the request ID.
+  - CI database uses `POSTGRES_HOST_AUTH_METHOD=trust` on a throwaway service container, so no password exists in the repo.
+  - Added `uvicorn` to the ARCHITECTURE stack table explicitly (implied by FastAPI; flagged to the user).
+- **Problems:**
+  - Ports 5432 and 8000 were already used by other software on the machine. Host port 55432 was then refused: `bind: An attempt was made to access a socket in a way forbidden by its access permissions`. `netsh interface ipv4 show excludedportrange protocol=tcp` showed 55415–55514 is a Windows-reserved range. Fixed by using 15432 (DB) and 8010 (app).
+  - The first test run took 168.94 s, with one test at 130.08 s. Cause: `localhost` resolved to IPv6 `::1` first, while Docker publishes on IPv4 127.0.0.1 only, so each connection waited for the IPv6 attempt to time out. Fixed by using `127.0.0.1` in the DB URLs and adding a connect timeout to the test engine. The run dropped to 6.17 s.
+  - One test failed (`test_request_log_is_json_with_request_id_and_no_query_string`). It was a test-ordering issue: the log handler bound to stdout before `capsys` started capturing. Fixed by building the app inside the test.
+  - The same test exposed a real gap: `httpx` logs full request URLs, including query strings, at INFO. Fixed by holding the `httpx` and `httpcore` loggers at WARNING.
+  - Warning `StarletteDeprecationWarning: Using httpx with starlette.testclient is deprecated; install httpx2 instead.`: user approved `httpx2`. Checked it on PyPI first (2.17.1, BSD-3-Clause, source github.com/pydantic/httpx2, 26 releases) because a new package name can be a typosquat. Swapped it in as the dev dependency.
+  - After the swap, the log-privacy test failed again: `httpx2` logs full URLs under its own logger name `httpx2`. Fixed by also holding `httpx2` and `httpcore2` at WARNING.
+  - `uv remove --dev httpx` failed with `failed to remove directory ...\.venv\Lib\site-packages\httpx-0.29.0.dist-info\licenses: Access is denied. (os error 5)`. The repo is inside a OneDrive-synced folder, which locks files in `.venv`. `pyproject.toml` and `uv.lock` were updated (`uv lock`: "Removed httpx v0.29.0"), but the local `.venv` still holds the old package. Resolved after user decision: the virtualenv now lives at `C:/Users/jaykarki/.venvs/enterprise-ai-brain`, set per project via `UV_PROJECT_ENVIRONMENT` in the git-ignored `.vscode/settings.json` terminal env. A user-wide variable was rejected because every uv project on the machine would share one environment. The first `uv sync` there failed with `The cloud operation cannot be performed on a file with incompatible hardlinks. (os error 396)`: OneDrive had tagged uv-cache files hardlinked into the old `.venv`. Fixed with `UV_LINK_MODE=copy`. Old `.venv` deleted.
+- **Verification:**
+  - `uv run ruff format --check .`: "25 files already formatted".
+  - `uv run ruff check .`: "All checks passed!"
+  - `uv run mypy app`: "Success: no issues found in 11 source files".
+  - `uv run pytest`: "20 passed, 1 warning in 6.17s". The warning is the Starlette/httpx deprecation above. 0 skipped.
+  - After the httpx2 swap: `uv run --no-sync pytest -q`: "20 passed in 8.95s" (no warnings).
+  - In the new out-of-OneDrive environment (`UV_PROJECT_ENVIRONMENT=C:/Users/jaykarki/.venvs/enterprise-ai-brain UV_LINK_MODE=copy`): `ruff format --check` "25 files already formatted"; `ruff check` "All checks passed!"; `mypy app` "Success: no issues found in 11 source files"; `pytest -q` "20 passed in 27.48s"; `httpx` not installed, `httpx2` installed.
+  - `docker compose build app && docker compose up -d`, then `curl -H 'X-Request-ID: smoke-1' http://127.0.0.1:8010/health`: `200 {"status":"ok","db":"ok"}`. The app log showed a JSON line with `"request_id": "smoke-1"`. Docker health status: `healthy`. Container user: `appuser`.
+  - `docker run --rm -e DATABASE_URL= enterprise-ai-brain-app`: JSON log `"Missing or invalid environment variables: DATABASE_URL (value_error)"`, container exit code 1.
+  - Throwaway container plus `pg_available_extensions`: `pg_search|0.27.1`, `vector|0.8.6`. The image sets `PG_VERSION=18.7-1.pgdg13+5`. Also covered by `test_required_extensions_are_available`.
+  - GitHub CI: not run yet (no remote).
+- **Metrics:**
+  - Test suite: 6.17 s for 20 tests (was 168.94 s before the IPv4 fix).
+  - App image: 259 MB.
+  - `/health` latency in Docker: 10.0 ms on the second request (one log line, not a benchmark).
+- **Who did what:**
+  - User: approved the Phase 1 design.
+  - AI (Claude): wrote all T00 code, tests and config; diagnosed the port and IPv6 problems.
+- **What I learned:** _(Written by Claude at the user's request on 2026-12-04; not the user's own words.)_
+  - On Windows, `localhost` can resolve to IPv6 `::1` first. With Docker publishing on IPv4 only, every DB connection waited for a timeout (169 s test run → 6 s after switching to `127.0.0.1`).
+  - Windows reserves port ranges (seen with `netsh interface ipv4 show excludedportrange protocol=tcp`), so a random high port can fail to bind.
+  - Testing what the logs contain catches real privacy bugs: `httpx` and `httpx2` both log full URLs, query strings included, at INFO.
+  - A project inside a OneDrive-synced folder fights with tools that rewrite many files (`.venv`): sync locks block uninstalls.
+- **Next:** With user permission: first commit, create the GitHub repo `enterprise-ai-brain`, push, confirm CI is green, and close T00. Then T01 (install Ollama; model spike).
+- **Resume note:** none yet (task not closed until CI is green)
+
+---
+
+### 2026-12-03: [P1] Phase 1: discovery, scope, and architecture
+
+- **Status:** Done (user replied `APPROVED` on 2026-12-04)
+- **Built:**
+  - `docs/PRD.md`: problem, roles, access policy, MVP scope, out-of-scope list, metric definitions, risks.
+  - `docs/ARCHITECTURE.md`: stack with trade-offs, Mermaid diagrams, schema, API contracts, security model, evaluation design.
+  - `docs/TASKS.md`: 16 ordered tasks (T00–T15) plus stretch and Phase 3 items.
+  - `docs/reference/CONSTRAINTS.md`: filled in from the user's answers.
+- **Tech used:** none yet (no code). Planned: Python 3.12, FastAPI, ParadeDB (Postgres with `pg_search` + `pgvector`), Ollama, Jinja2 + HTMX, Docker, GitHub Actions.
+- **Decisions:**
+  - Local open-source models via Ollama instead of hosted LLM APIs. Reason: user has no API key; $0 budget. Rejected: hosted APIs and their free tiers (need a key; rate limits make evaluations flaky).
+  - Groups decide visibility; roles decide capability. Rejected: four separate access dimensions (tenant, role, department, project).
+  - BM25 and vector search both inside Postgres (ParadeDB), so one access filter is enforced in SQL. Rejected: in-process Python BM25 (second index to keep in sync); Postgres built-in full-text search (not BM25).
+  - Access stored as one scalar `acl_set_id` per chunk instead of a group array. Reason: ParadeDB documents filter pushdown for `column = ANY(array)` but not for array overlap.
+  - Exact vector scan, no HNSW index. Reason: guarantees filtering before ranking at demo scale.
+  - Server-rendered Jinja2 + HTMX instead of Next.js. Server-side sessions instead of JWT.
+  - Deployment changed from "live, single host" to "local Docker Compose for MVP; decide hosting in Phase 3". Reason: free hosts cannot run a local LLM well.
+  - Cut from MVP: multi-turn memory, streaming, SSO, OCR, background queues, admin read bypass.
+- **Problems:**
+  - `docs/reference/01-knowledge.md` was not found. User confirmed the earlier file was deleted; the project starts from scratch without it.
+  - `CONSTRAINTS.md` was an unfilled template; filled in this session. Weekly hours and number of weeks are still unknown.
+  - No API key available. This changed the LLM provider, the cost metric (now $0 API cost plus measured tokens per query), and the deployment plan.
+- **Verification:**
+  - Hardware check (PowerShell `Get-CimInstance Win32_ComputerSystem / Win32_Processor / Win32_VideoController`):
+    - RAM_GB=15.7
+    - CPU=13th Gen Intel(R) Core(TM) i5-1345U, cores=10, threads=12
+    - GPU=Intel(R) UHD Graphics (integrated)
+  - Tool check (`Get-Command`): docker, python, uv, git, gh found; ollama missing.
+  - Docs read on 2026-12-03:
+    - ParadeDB README: AGPL-3.0 licence.
+    - ParadeDB self-hosted docs: "As of 0.25.0, pg_search relies on pgvector's vector type".
+    - ParadeDB filtering docs: pushdown for indexed non-text columns.
+    - Ollama API docs: `/api/embed`; `/api/chat` `format` accepts a JSON schema; `prompt_eval_count` / `eval_count`.
+    - Ollama `nomic-embed-text` page: 2K context.
+  - Not yet verified: whether the ParadeDB Docker image bundles pgvector; nomic embedding dimension and task prefixes; `pg_search` top-k behaviour under filters. All are assigned to tasks in ARCHITECTURE.md section 15.
+- **Metrics:** not measured
+- **Who did what:**
+  - User:
+    - Defined the problem, MVP list, and required metrics.
+    - Chose local open-source models (no API key) and this folder as the repo.
+    - Confirmed the knowledge file is gone.
+    - Accepted the recommended defaults (groups model, auditor visibility, file formats, abstain questions, citation check).
+  - AI (Claude):
+    - Scope critique and recommendations.
+    - Hardware/tool check and documentation research.
+    - Drafted all Phase 1 documents.
+- **What I learned:** _(Written by Claude at the user's request on 2026-12-04; not the user's own words.)_
+  - A permission-aware RAG system is only as safe as where the access check runs. If the filter is inside the retrieval query, restricted text never reaches the model, so leak safety doesn't depend on the model resisting prompt injection.
+  - Metrics need exact definitions before any data exists: document-level gold labels, an `asked_as` user per question, and an honest note that 50 questions can't separate small differences.
+  - Real constraints reshape the design. No API key and a CPU-only laptop meant local models, a ~3B answer model, and local-first deployment.
+  - Reading the actual docs changed a decision: ParadeDB documents filter pushdown for `column = ANY(array)` but not for array overlap, which led to the scalar `acl_set_id` design.
+- **Next:** User reviews the docs and replies `APPROVED` (or requests changes). Then T00 walking skeleton. Also needed: weekly hours and number of weeks.
+- **Resume note:** none yet (no finished, verified work)
