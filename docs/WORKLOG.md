@@ -6,7 +6,7 @@ Newest entry first. Only what actually happened. Metrics come from real command 
 
 ### 2026-12-10: [T02] Synthetic corpus v1 (frozen)
 
-- **Status:** Done (local checks green; CI result recorded after push)
+- **Status:** Done (local checks and GitHub CI green on 2026-12-10)
 - **Built:**
   - `corpus-v1`: 100 fictional documents for two tenants.
     - Kestrel Freight (UK logistics) and Brightwater Analytics (US SaaS), 50 each: 22 tenant-wide and 28 restricted per tenant.
@@ -53,6 +53,7 @@ Newest entry first. Only what actually happened. Metrics come from real command 
   - `uv run ruff check .`: "All checks passed!"
   - `uv run mypy app`: "Success: no issues found in 17 source files".
   - `uv run pytest -q`, with DB and Ollama running: "76 passed in 33.28s", 0 skipped. This includes 21 new tests for the PDF writer and the validator rules, plus 2 that check the committed corpus.
+  - GitHub CI run 48509000167 (commit 92c31c8): `conclusion=success`. Jobs "Format, lint, typecheck, test": success; "Docker image builds": success. This confirms the frozen checksums match on a fresh Linux checkout. Tag `corpus-v1` pushed.
 - **Metrics:**
   - 100 documents, 58,415 words (counted from extracted text).
   - 6 PDFs, 4 pages each.
