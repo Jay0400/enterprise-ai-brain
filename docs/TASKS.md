@@ -86,7 +86,7 @@ uv run ruff format --check . && uv run ruff check . && uv run mypy app && uv run
   - Corpus frozen as `corpus-v1`.
   - **The user can start writing the 50 questions.**
 
-### - [ ] T03: Schema, migrations, seed data, append-only audit
+### - [x] T03: Schema, migrations, seed data, append-only audit
 
 - **Story:** As the developer, I can create the full database schema and load tenants, groups, and users with one command.
 - **Scope:**

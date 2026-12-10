@@ -19,12 +19,31 @@ services:
       timeout: 3s
       retries: 20
 
+  # One-shot setup, run before the app on every `up`: creates the roles and schema (as the
+  # superuser), applies migrations (as brain_owner) and seeds the corpus users. Idempotent.
+  migrate:
+    build: .
+    command: ["python", "-m", "app.db.manage", "setup"]
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DATABASE_ADMIN_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      MIGRATION_DATABASE_URL: postgresql+psycopg://brain_owner:${BRAIN_OWNER_PASSWORD:?set BRAIN_OWNER_PASSWORD in .env}@db:5432/${POSTGRES_DB}
+      DATABASE_URL: postgresql+psycopg://brain_app:${BRAIN_APP_PASSWORD:?set BRAIN_APP_PASSWORD in .env}@db:5432/${POSTGRES_DB}
+      SEED_USER_PASSWORD: ${SEED_USER_PASSWORD:?set SEED_USER_PASSWORD in .env}
+    healthcheck:
+      disable: true
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+
   app:
     build: .
     environment:
       APP_ENV: ${APP_ENV:-local}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      # Least-privilege role: no DDL, and audit_log is insert/select only.
+      DATABASE_URL: postgresql+psycopg://brain_app:${BRAIN_APP_PASSWORD:?set BRAIN_APP_PASSWORD in .env}@db:5432/${POSTGRES_DB}
       # Ollama runs natively on the host (uses host RAM directly; see docs/ARCHITECTURE.md).
       OLLAMA_BASE_URL: ${OLLAMA_DOCKER_BASE_URL:-http://host.docker.internal:11434}
       OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-nomic-embed-text}
@@ -38,6 +57,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
 volumes:
   db-data:

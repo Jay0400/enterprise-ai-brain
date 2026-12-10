@@ -4,6 +4,48 @@ Newest entry first. Only what actually happened. Metrics come from real command 
 
 ---
 
+### 2026-12-10: [T03] Schema, migrations, seed data, append-only audit
+
+- **Status:** Done locally; GitHub CI result to be recorded after push
+- **Built:**
+  - Alembic migration `0001` (`app/db/migrations`): tenants, users, groups, user_groups, acl_sets, documents, chunks, sessions, audit_log in schema `app`. Same-tenant integrity is enforced by composite foreign keys. A chunk's (`document_id`, `tenant_id`, `acl_set_id`) references its document's with `ON UPDATE CASCADE`, so changing a document's access moves all its chunks in one statement. `acl_sets.group_ids` must be sorted and unique. The BM25 index is left for T06.
+  - Two database roles, created by `app/db/bootstrap.py` as the superuser: `brain_owner` (owns the schema, runs migrations and the seed) and `brain_app` (the app; no DDL; `audit_log` is SELECT/INSERT only). A trigger blocks `UPDATE`, `DELETE` and `TRUNCATE` on `audit_log` even for the owner.
+  - `python -m app.db.manage setup|bootstrap|migrate|downgrade|seed|current`. The seed loads tenants, groups and users from the frozen corpus manifest; argon2id passwords (`app/auth/passwords.py`) come from `SEED_USER_PASSWORD`.
+  - Docker Compose `migrate` service (same image, runs `setup`) that the app waits on (`service_completed_successfully`). The app's `DATABASE_URL` is now `brain_app`. `AdminSettings` rejects an app URL that is not `brain_app` and an owner URL that is not `brain_owner`.
+- **Tech used:** Alembic 1.16+ and argon2-cffi 25+ (both already in the approved stack; added to `pyproject.toml` now), SQLAlchemy 2, psycopg 3, ParadeDB `0.27.1-pg18`, pytest, Docker Compose.
+- **Decisions:**
+  - **Integrity in the database, not only in services.** Composite foreign keys make cross-tenant memberships, documents with another tenant's ACL set, and chunks whose ACL differs from their document's impossible. Rejected: checking these only in service code (ARCHITECTURE previously said "enforced in service").
+  - **Raw SQL migration, not autogenerate from ORM models.** The schema is reviewed as SQL, and the retrieval code (T06) uses explicit SQL too.
+  - **Each integration test session creates its own `brain_test_<random>` database** and drops it afterwards, so tests never touch dev data and can run DDL (migration up/down) safely. Rejected: running tests against the dev database.
+  - **The seed sets a password only when it creates a user**, so re-running it never rotates passwords. It makes memberships match the manifest and refuses to move an email to another tenant.
+  - **Extra columns** not in the Phase 1 schema: `users.name`, `groups.slug`, `documents.external_id` (corpus id), `user_groups.tenant_id` (for the composite FKs). ARCHITECTURE section 7 updated.
+- **Problems:**
+  - Ruff `S101` flagged an `assert` in the seed; replaced with an explicit `SeedError`.
+  - `mypy app` flagged a list mixing `sql.SQL` and `sql.Composed` in bootstrap (fixed with an annotation) and a `type: ignore` in config that was no longer needed (removed).
+  - Writing files from Python on Windows turned five files to CRLF; converted back to LF before committing.
+  - One full `pytest` run, started in the background, took 3445.71 s and reported "122 passed, 1 error" (`test_migrations_upgrade_downgrade_and_upgrade_again`). The database log shows no activity from 09:28:29 to 10:25:13, which suggests the process was paused rather than slow, but the cause was not confirmed and the error text was not captured. Three later full runs passed (42.07 s, 27.70 s, 24.70 s) and the migration test took 1.54 s. Recorded as unexplained.
+  - `mypy tests` (not run in CI) shows 2 type errors in older test files (`test_model_spike_scoring.py`, `test_database.py`). Not fixed in this task.
+- **Verification:**
+  - `uv run python -m app.db.manage setup` on the dev DB, first run: created 2 tenants, 12 groups, 14 users, 17 memberships; revision `0001`. Second run: `"created": {"tenants": 0, "groups": 0, "users": 0, "memberships": 0}`, `"updated": {…0}`, `"removed_memberships": 0`.
+  - `uv run pytest tests/unit/test_admin_settings.py tests/unit/test_passwords.py tests/integration/test_schema.py tests/integration/test_seed.py -q`: "47 passed in 11.13s".
+  - New integration tests cover: migration upgrade → downgrade → upgrade; app role and owner both blocked from `UPDATE`/`DELETE`/`TRUNCATE` on `audit_log` (owner by the trigger message); app role cannot `ALTER`, `DROP`, `CREATE` tables or disable the trigger; unique constraints; cross-tenant FK rejections; ACL set canonical-form checks; chunk ACL cascade and mismatch rejection; app-role inserts into identity columns; seed idempotency, memberships, password hash, and cross-tenant refusal.
+  - `uv run ruff format --check .`: "52 files already formatted". `uv run ruff check .`: "All checks passed!". `uv run mypy app`: "Success: no issues found in 25 source files".
+  - `uv run pytest -v -rE --durations=8`: "123 passed in 42.07s", 0 skipped; then `uv run pytest -q` twice: "123 passed in 27.70s", "123 passed in 24.70s". No `brain_test_*` databases left afterwards (count 0).
+  - `docker compose build` and `docker compose up -d`: `migrate` "Exited (0)" with `migrate_done` (revision 0001) and `seed_done` (all zero); `app` "Up (healthy)"; `GET /health` returned HTTP 200 `{"status":"ok","db":"ok","ollama":"ok"}`; `pg_stat_activity` showed the app connected as `brain_app`; the image's `data/` holds only `corpus/manifest.json` and runs as `appuser`.
+  - No `.venv` was created in the repo (`ls -d .venv`: not found).
+- **Metrics:**
+  - Test count: 123 (was 76 after T02).
+  - Full test suite: 24.70–42.07 s across three runs (one anomalous run at 3445.71 s, see Problems).
+  - Seed: 2 tenants, 12 groups, 14 users, 17 memberships. Seed and migration duration: not measured.
+- **Who did what:**
+  - User: said "yes" to start T03.
+  - AI (Claude): designed the roles, schema, and integrity rules; wrote the migration, bootstrap, seed, CLI, compose/CI changes, and all tests; ran the checks.
+- **What I learned:** _(not yet provided; to be asked)_
+- **Next:** Push and record the CI result. Then T04: login, sessions, roles.
+- **Resume note:** Built a PostgreSQL schema with database-enforced tenant isolation (composite foreign keys), least-privilege app role, and a trigger-enforced append-only audit log, verified by integration tests run against throwaway databases.
+
+---
+
 ### 2026-12-10: [T02] Synthetic corpus v1 (frozen)
 
 - **Status:** Done (local checks and GitHub CI green on 2026-12-10)

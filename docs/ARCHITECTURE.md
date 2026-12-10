@@ -189,20 +189,32 @@ erDiagram
 
 | Table | Columns (key ones) | Notes |
 |---|---|---|
-| `tenants` | `id`, `slug` (unique), `name`, `created_at` | Created by seed script |
-| `users` | `id`, `tenant_id`, `email` (unique), `password_hash`, `role`, `is_active`, `created_at` | Role enum: employee, admin, auditor |
-| `groups` | `id`, `tenant_id`, `name`, `kind` | Unique (`tenant_id`, `name`) |
-| `user_groups` | `user_id`, `group_id` | Primary key on both; same-tenant enforced in service and tested |
-| `acl_sets` | `id`, `tenant_id`, `visibility`, `group_ids int[]` (sorted) | Unique (`tenant_id`, `visibility`, `group_ids`); GIN index on `group_ids` |
-| `documents` | `id` (uuid), `tenant_id`, `title`, `filename`, `mime_type`, `sha256`, `size_bytes`, `acl_set_id`, `uploaded_by`, `created_at`, `updated_at` | Unique (`tenant_id`, `sha256`) |
-| `chunks` | `id` (bigint), `document_id`, `tenant_id`, `acl_set_id`, `ordinal`, `content`, `heading_path`, `page`, `embedding vector(768)` | BM25 index (see section 5); B-tree on (`tenant_id`, `acl_set_id`); deleted with its document |
-| `sessions` | `id`, `token_hash`, `user_id`, `csrf_token`, `created_at`, `expires_at`, `revoked_at` | Only the hash of the token is stored |
-| `audit_log` | `id` (bigserial), `tenant_id`, `user_id`, `event_type`, `occurred_at`, `request_id`, `question`, `status`, `answer`, `retrieved_chunk_ids bigint[]`, `cited_chunk_ids bigint[]`, `timings_ms jsonb`, `prompt_tokens`, `completion_tokens`, `model`, `details jsonb` | `event_type`: `query`, `admin.document_upload`, `admin.document_access_change`, `admin.document_delete`, `admin.user_change` |
+| `tenants` | `id`, `slug` (unique), `name`, `created_at` | Created by the seed; the app role can only read it |
+| `users` | `id`, `tenant_id`, `email` (unique, lowercase), `name`, `password_hash` (argon2id), `role`, `is_active`, `created_at` | Role check: employee, admin, auditor |
+| `groups` | `id`, `tenant_id`, `slug`, `name`, `kind` | Unique (`tenant_id`, `slug`) and (`tenant_id`, `name`); `slug` matches the corpus manifest |
+| `user_groups` | `tenant_id`, `user_id`, `group_id` | Primary key (`user_id`, `group_id`); composite foreign keys make a cross-tenant membership impossible |
+| `acl_sets` | `id`, `tenant_id`, `visibility`, `group_ids bigint[]` | A check requires `group_ids` sorted, unique and non-null (empty exactly when `visibility = tenant`), so the unique (`tenant_id`, `visibility`, `group_ids`) means one row per group combination; GIN index on `group_ids` |
+| `documents` | `id` (uuid), `tenant_id`, `external_id`, `title`, `filename`, `mime_type`, `sha256`, `size_bytes` (≤ 5 MB), `acl_set_id`, `uploaded_by`, `created_at`, `updated_at` | Unique (`tenant_id`, `sha256`) and (`tenant_id`, `external_id`); `external_id` holds the corpus document id. The ACL set and uploader must belong to the same tenant (composite foreign keys) |
+| `chunks` | `id` (bigint), `document_id`, `tenant_id`, `acl_set_id`, `ordinal`, `content`, `heading_path`, `page`, `embedding vector(768)` | (`document_id`, `tenant_id`, `acl_set_id`) is a foreign key to the document's with `ON UPDATE CASCADE ON DELETE CASCADE`: a chunk cannot carry different access from its document, and changing the document's access moves every chunk in the same statement. B-tree on (`tenant_id`, `acl_set_id`); BM25 index added in T06 (see section 5) |
+| `sessions` | `id`, `token_hash` (32 bytes), `user_id`, `csrf_token`, `created_at`, `expires_at`, `revoked_at` | Only the hash of the token is stored |
+| `audit_log` | `id` (bigint identity), `tenant_id`, `user_id`, `event_type`, `occurred_at`, `request_id`, `question`, `status`, `answer`, `retrieved_chunk_ids bigint[]`, `cited_chunk_ids bigint[]`, `timings_ms jsonb`, `prompt_tokens`, `completion_tokens`, `model`, `details jsonb` | `event_type`: `query`, `admin.document_upload`, `admin.document_access_change`, `admin.document_delete`, `admin.user_change` |
+
+**Database roles (created by `python -m app.db.manage setup`):**
+
+| Role | Used by | Can do |
+|---|---|---|
+| Postgres superuser | `setup` / `bootstrap` only | Creates the two roles, the `vector` and `pg_search` extensions, and schema `app` (owned by `brain_owner`); sets each role's `search_path` to `app, public` |
+| `brain_owner` | Migrations (Alembic, version table in `app`) and the seed | Owns every table. Not a superuser |
+| `brain_app` | The running application | No DDL (cannot create, alter or drop tables, or disable triggers). Grants: `tenants` SELECT; `users` SELECT, INSERT, UPDATE; `groups` and `acl_sets` SELECT, INSERT; `user_groups` SELECT, INSERT, DELETE; `documents` and `sessions` SELECT, INSERT, UPDATE, DELETE; `chunks` SELECT, INSERT, DELETE; `audit_log` SELECT, INSERT |
+
+The app never receives the owner or superuser credentials: `AdminSettings` (setup CLI only) rejects a `DATABASE_URL` that is not `brain_app` and a `MIGRATION_DATABASE_URL` that is not `brain_owner`.
+
+`setup` runs bootstrap, then migrations, then the seed. All three are idempotent. The seed upserts tenants and groups by slug and users by email, sets a password (`SEED_USER_PASSWORD`, argon2id) only when it creates a user, makes each seeded user's memberships match the manifest, and refuses to move an email to another tenant.
 
 **Append-only audit log, enforced by the database:**
 
-- Two database roles. `brain_owner` runs migrations. `brain_app` is used by the application and may only `INSERT` and `SELECT` on `audit_log`.
-- A trigger raises an error on `UPDATE`, `DELETE`, or `TRUNCATE` of `audit_log`, even for the owner role.
+- `brain_app` may only `INSERT` and `SELECT` on `audit_log`.
+- A trigger raises an error on `UPDATE`, `DELETE`, or `TRUNCATE` of `audit_log`, even for the owner role. Only a superuser, or the owner deliberately disabling the trigger, can get around it; neither credential is given to the app.
 - Audit rows keep chunk and document IDs after a document is deleted, and the document title is copied into `details`.
 - A hash chain over audit rows (tamper evidence) is a stretch goal.
 
@@ -287,7 +299,7 @@ Status codes: 400 (malformed request), 401 (not logged in or bad credentials), 4
 
 ## 13. Deployment
 
-- **MVP:** local only. Docker Compose runs `db` (ParadeDB image) and `app`. Both are bound to 127.0.0.1 only: DB on host port 15432, app on 8010. The usual ports are taken on the dev machine, and 55432 falls in a Windows-reserved range. Ollama runs natively on the Windows host, and the app reaches it at `http://host.docker.internal:11434` (verified in T01 with Ollama on its default 127.0.0.1 binding; `extra_hosts: host-gateway` makes the same name work on Linux). A Compose profile for an Ollama container is provided for non-Windows hosts.
+- **MVP:** local only. Docker Compose runs `db` (ParadeDB image), a one-shot `migrate` service (`python -m app.db.manage setup`, same image), and `app`, which starts only after `migrate` exits successfully. Both are bound to 127.0.0.1 only: DB on host port 15432, app on 8010. The usual ports are taken on the dev machine, and 55432 falls in a Windows-reserved range. Ollama runs natively on the Windows host, and the app reaches it at `http://host.docker.internal:11434` (verified in T01 with Ollama on its default 127.0.0.1 binding; `extra_hosts: host-gateway` makes the same name work on Linux). A Compose profile for an Ollama container is provided for non-Windows hosts.
 - **Phase 3 (to be decided):** no free host runs a 3B model well. Options are a free-tier VM with enough RAM for CPU inference (verify current offers then), or local only plus a recorded demo. ParadeDB lists Render, Fly.io, Railway, and DigitalOcean as supported PaaS targets for the database.
 
 ## 14. Decisions (ADR-lite)

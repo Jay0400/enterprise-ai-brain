@@ -11,4 +11,5 @@ docs
 tests
 eval
 data
+!data/corpus/manifest.json
 *.md

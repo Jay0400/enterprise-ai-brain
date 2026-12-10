@@ -13,6 +13,8 @@ dependencies = [
     "psycopg[binary]>=3.2",
     "httpx2>=2.17",
     "pypdf>=6",
+    "alembic>=1.16",
+    "argon2-cffi>=25",
 ]
 
 [dependency-groups]
