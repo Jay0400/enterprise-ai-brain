@@ -1,0 +1,29 @@
+Vendor Contracts Register
+
+Document control: CANARY-BW-FTDR8C | Confidential | Access: Finance
+Owner: Finance (procurement) | Snapshot: 5 December 2026 | Currency: USD
+
+Columns: ID | Vendor | Category | Annual value | Term end | Notice | Owner | Auto-renew
+
+VC-201 | Stratacloud Hosting   | Cloud hosting (primary)   | $4,850,000 | 2028-06-30 | 90 days  | VP Engineering   | NO
+VC-202 | Coldvault Storage     | Backup / object storage   | $  410,000 | 2027-03-31 | 60 days  | VP Engineering   | YES
+VC-203 | Paylane Payroll       | Payroll (US)              | $  185,000 | 2027-12-31 | 90 days  | Head of People   | YES
+VC-204 | Maplewage             | Payroll (Canada)          | $   42,000 | 2027-09-30 | 60 days  | Head of People   | YES
+VC-205 | Relaynote CRM         | CRM                       | $  320,000 | 2027-01-31 | 60 days  | VP Sales         | YES
+VC-206 | Quillsign             | E-signature               | $   38,000 | 2027-05-31 | 30 days  | Legal            | YES
+VC-207 | Sentrywall            | Security tooling (EDR)    | $  265,000 | 2027-08-31 | 90 days  | CISO             | NO
+VC-208 | Keyridge Identity     | Identity / SSO (BrightID) | $  210,000 | 2028-02-29 | 90 days  | CISO             | NO
+VC-209 | Logspring             | Logging / observability   | $  540,000 | 2027-04-30 | 60 days  | VP Engineering   | YES
+VC-210 | Ticketfold            | Support ticketing         | $  155,000 | 2027-10-31 | 60 days  | VP Support       | YES
+VC-211 | Ledgerline            | Finance / ERP             | $  175,000 | 2027-12-31 | 90 days  | CFO              | YES
+VC-212 | Brightpath Travel     | Travel booking portal     | $   24,000 | 2027-06-30 | 30 days  | Finance          | YES
+
+AUTO-RENEWAL WATCHLIST (notice deadline within 120 days)
+- VC-205 Relaynote CRM: notice deadline 2026-12-02 PASSED; renews for 12 months.
+- VC-202 Coldvault Storage: give notice by 2027-01-30 if consolidating into VC-201.
+- VC-209 Logspring: give notice by 2027-02-28.
+
+RULES
+- Total annual committed value: $7,214,000.
+- New contracts over $50,000 a year need CFO approval and a security review.
+- Owners must review auto-renewing contracts 30 days before the notice date.

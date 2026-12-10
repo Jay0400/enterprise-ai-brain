@@ -1,0 +1,43 @@
+Key Account Notes: Meridian Health
+
+Document control: CANARY-BW-DCQUCO | Confidential | Access: Sales
+Account owner: Enterprise AE (K.L.) | Executive sponsor: VP Sales
+Last updated: 7 December 2026
+
+ACCOUNT SUMMARY
+- Customer: Meridian Health (fictional), regional hospital and clinic network.
+- Plan: Enterprise. Current ACV: $420,000.
+- Modules in use: Pulse (dashboards) and Tide (data pipelines).
+- Users: about 380 named users across finance, operations, and quality teams.
+- Customer since: 2021. Renewal date: 31 January 2027.
+- Open opportunity: OPP-7001 (renewal plus Beacon expansion), stage S4 Commit,
+  target close 18 December 2026.
+
+STAKEHOLDERS (roles only)
+Champions:
+- VP Clinical Operations: sponsor of the Beacon expansion; wants real-time
+  alerts on bed occupancy and emergency department wait times.
+- Director of Finance Analytics: daily Pulse power user; strong advocate in
+  budget discussions.
+Neutral:
+- Chief Information Officer: supportive but focused on consolidating vendors.
+Detractors:
+- Head of Data Engineering: prefers an in-house pipeline stack and has
+  raised Tide connector timeouts (BW-E5002) after the September pipeline delay.
+- Procurement lead: pushing for a 25% discount on the renewal (needs VP Sales
+  and CFO approval under the Discount Approval Matrix).
+
+EXPANSION OPPORTUNITY
+- Beacon alerting for clinical operations: about 120 additional users.
+- Proposal folds Beacon into the renewal at the $420,000 ACV, with a 3-year term.
+
+RISKS
+1. Tide reliability concerns from the data engineering team.
+2. Vendor consolidation: CIO is reviewing Northpeak BI.
+3. Discount pressure from procurement ahead of their fiscal year end.
+4. Concentration: this account is our largest Enterprise deal in Q4.
+
+NEXT STEPS
+- Solutions engineer to present the Tide connector autoscaling fixes (by 12 Dec).
+- Executive call between our VP Sales and their CIO (week of 14 Dec).
+- Submit discount approval in the CRM before the order form is sent.

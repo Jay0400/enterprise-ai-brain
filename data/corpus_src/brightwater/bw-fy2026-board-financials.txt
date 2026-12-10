@@ -1,0 +1,158 @@
+# FY2026 Board Financials
+
+Document control: CANARY-BW-A9THHM - Confidential - Access: Finance
+
+Brightwater Analytics, Inc. - Board pack, Q3 2026
+Prepared by: Finance (FP&A) for the Board of Directors
+Presented by: Lauren Brooks, CFO
+Board meeting: 22 October 2026
+Currency: USD. Financial year = calendar year (FY2026 = 1 January - 31 December 2026).
+All figures unaudited. ARR and customer counts as at 30 September 2026.
+
+## 1. Headline metrics
+
+    Metric                                   Q3 2026        Q2 2026        Q3 2025
+    ---------------------------------------  -------------  -------------  -------------
+    ARR (end of quarter)                     $61.3m         $58.4m         $50.6m
+    Net new ARR in quarter                   $2.9m          $2.6m          $2.2m
+    Revenue (quarter)                        $14.7m         $14.2m         $12.3m
+    Gross margin                             78%            77%            76%
+    Net revenue retention (NRR, trailing)    112%           111%           109%
+    Gross revenue retention (GRR)            92%            92%            91%
+    Customers (end of quarter)               1,140          1,104          1,012
+
+Key points:
+- ARR reached $61.3m at the end of Q3 2026, up 21% year on year. The externally approved wording remains "ARR passed $60m"; the exact figure is for the Board only.
+- FY2026 revenue forecast is $57.8m, unchanged from the Q2 board pack.
+- Net revenue retention of 112% is the highest we have reported, driven by Enterprise expansion.
+- Gross margin of 78% reflects the cloud cost savings negotiated in Q2.
+- Customer count of 1,140 includes 36 net new logos in the quarter.
+
+## 2. ARR by plan
+
+    Plan          Customers    ARR (end Q3)    Share of ARR    YoY ARR growth
+    ------------  -----------  --------------  --------------  ---------------
+    Starter       520          $4.9m           8%              6%
+    Growth        470          $21.6m          35%             17%
+    Enterprise    150          $34.8m          57%             27%
+    ------------  -----------  --------------  --------------  ---------------
+    Total         1,140        $61.3m          100%            21%
+
+Commentary:
+- Enterprise is now 57% of ARR from 13% of customers. Average Enterprise ARR is about $232k, well above the $60,000 annual contract minimum.
+- Growth plan customers continue to upgrade to Enterprise; 11 accounts moved up in Q3, adding $1.1m of ARR on upgrade.
+- Starter is flat in customer count. We do not plan to invest in self-serve acquisition before 2027.
+
+## 3. Revenue and FY2026 forecast
+
+    Quarter            Revenue       Status
+    -----------------  ------------  -----------
+    Q1 2026            $13.6m        Actual
+    Q2 2026            $14.2m        Actual
+    Q3 2026            $14.7m        Actual
+    Q4 2026            $15.3m        Forecast
+    -----------------  ------------  -----------
+    FY2026 total       $57.8m        Forecast
+
+The Q4 forecast assumes renewals in line with the Q4 renewal risk review and no material change in services revenue. Downside case for FY2026 is $57.1m; upside case is $58.3m.
+
+## 4. Income statement summary (Q3 2026)
+
+    Line                          Q3 2026       % of revenue
+    ----------------------------  ------------  -------------
+    Revenue                       $14.7m        100%
+    Cost of revenue               $3.2m         22%
+    Gross profit                  $11.5m        78%
+    Research and development      $5.6m         38%
+    Sales and marketing           $6.9m         47%
+    General and administrative    $2.4m         16%
+    ----------------------------  ------------  -------------
+    Operating loss                ($3.4m)       (23%)
+
+Cost of revenue is mainly cloud hosting, third-party data connectors, and the customer support team. Cloud hosting was $1.6m in the quarter, down from $1.8m in Q2 after the committed-use agreement took effect.
+
+Sales and marketing includes $0.9m of commissions, in line with the 2026 commission plan.
+
+## 5. Burn and cash runway
+
+    Measure                                    Q3 2026
+    -----------------------------------------  ------------
+    Cash and equivalents (30 September 2026)   $84.2m
+    Net cash burn in quarter                   $2.4m
+    Average quarterly net burn (last 4 qtrs)   $3.0m
+    Cash runway at average burn                about 28 quarters (7 years)
+    Undrawn revolving credit facility          $15.0m
+
+- Net cash burn of $2.4m was lower than the operating loss because of strong collections of annual prepayments from Enterprise renewals.
+- At the trailing average burn of $3.0m per quarter, cash runway is about 7 years. No new financing is needed for the current plan.
+- We continue to target cash-flow breakeven in Q3 2027, subject to the FY2027 budget approved in December.
+- Burn multiple (net burn / net new ARR) improved to 0.8x in Q3 from 1.1x in Q2.
+
+## 6. Headcount
+
+    Function               30 Sep 2026
+    ---------------------  -----------
+    Engineering            182
+    Sales and marketing    121
+    Customer success       84
+    G&A                    73
+    ---------------------  -----------
+    Total                  460
+
+Headcount is flat against the Q2 pack. The FY2027 workforce plan proposes 35 new roles and will be presented with the FY2027 budget.
+
+## 7. Key performance indicators
+
+    KPI                                      Q3 2026      Target       Status
+    ---------------------------------------  -----------  -----------  ---------
+    NRR (trailing 12 months)                 112%         110%         Ahead
+    Gross margin                             78%          77%          Ahead
+    Logo churn (annualised)                  7.8%         8.0%         On track
+    Enterprise sales cycle (median days)     112          100          Behind
+    CAC payback (months)                     21           20           Behind
+    Days sales outstanding                   48           45           Behind
+
+## 8. CFO commentary (Lauren Brooks)
+
+Q3 was our strongest quarter for net new ARR this year. We closed the quarter at $61.3m of ARR, and we remain on track for FY2026 revenue of $57.8m. Two things stand out.
+
+First, retention. Net revenue retention of 112% shows that Enterprise customers are expanding faster than smaller customers are leaving. Most expansion came from adding Tide pipeline capacity and Beacon alerting seats, which tells us the multi-module story is working.
+
+Second, efficiency. Gross margin reached 78% after we renegotiated our cloud commitment, and net burn fell to $2.4m. With $84.2m of cash and about 7 years of runway at our average burn rate, the business is well funded, and we do not need to raise capital to deliver the plan.
+
+The areas I am watching are the Enterprise sales cycle, which has lengthened to a median of 112 days as buyers add procurement and security review steps, and days sales outstanding, which rose to 48 days. Finance and Sales are working together on faster security questionnaires and tighter invoicing terms for new Enterprise contracts.
+
+For Q4 we expect revenue of $15.3m. The main risks are a small number of large renewals in the Q4 renewal risk review and continued price pressure from competitors in the Growth segment. The FY2027 budget, including a reserve for a new product launch, will come to the Board in December.
+
+## 9. Decisions requested from the Board
+
+- Note the Q3 2026 results and the unchanged FY2026 revenue forecast of $57.8m.
+- Approve the extension of the revolving credit facility for a further 12 months on existing terms.
+- Note that the FY2027 budget and workforce plan will be presented at the December meeting.
+
+## 10. Definitions
+
+- ARR: annualised value of active recurring subscription contracts at period end, excluding one-off services.
+- NRR: ARR at period end from customers who were customers 12 months earlier, divided by their ARR 12 months earlier.
+- GRR: as NRR, but excluding expansion.
+- Net cash burn: decrease in cash and equivalents in the period, excluding financing flows.
+- Burn multiple: net cash burn divided by net new ARR for the same period.
+
+## 11. Appendix - ARR bridge, Q3 2026
+
+    Movement                                   Amount
+    -----------------------------------------  ------------
+    ARR at 30 June 2026                        $58.4m
+    New logo ARR                               +$1.9m
+    Expansion ARR (upsell and upgrades)        +$2.4m
+    Contraction ARR                            -$0.6m
+    Churned ARR                                -$0.8m
+    -----------------------------------------  ------------
+    ARR at 30 September 2026                   $61.3m
+
+- New logo ARR came mostly from Growth plan customers, with 9 new Enterprise logos.
+- Expansion includes the 11 Growth-to-Enterprise upgrades noted in section 2.
+- Churn was concentrated in the Starter plan, where small customers moved to lower-cost dashboard tools.
+- Contraction reflects seat reductions at a handful of Enterprise customers after internal budget reviews.
+
+Distribution: Board of Directors, CEO Dana Whitfield, CFO Lauren Brooks, Finance leadership. Do not forward.

@@ -1,0 +1,110 @@
+# Project Harbor: Due Diligence Summary
+
+Document control: CANARY-KF-SRRZN3 - STRICTLY CONFIDENTIAL - Access: Project Harbor
+Prepared for: Kestrel Freight Ltd Board and Project Harbor working group
+Prepared by: Oliver Grant, CFO, with Larkfield Partners (financial adviser)
+Status: Draft for Board, version 0.9, 7 December 2026
+
+## 1. Purpose and scope
+
+This paper summarises the confirmatory due diligence on Van Dijk Transport B.V. ("Van Dijk"), the Rotterdam-based road haulier that Kestrel proposes to acquire under Project Harbor. It covers six workstreams: financial, legal, fleet, people, IT systems and environmental. It ends with the three red flags found so far and how they affect the proposed enterprise value of EUR 42m.
+
+Workstream leads:
+- Financial and tax: Larkfield Partners, with Kestrel Finance
+- Legal: external Dutch counsel (Brandsma Veldhuis Advocaten)
+- Fleet: Kestrel fleet engineering, with an independent vehicle inspection at Rotterdam
+- People: Kestrel HR, with Dutch employment counsel
+- IT systems: Kestrel Engineering
+- Environmental: Groenveld Environmental Consultancy
+
+Data room access opened on 3 November 2026. 1,184 documents have been reviewed. Management sessions with the Van Dijk family and their finance director were held on 12 and 26 November 2026.
+
+## 2. Overall conclusion
+
+Van Dijk is a well-run, profitable business with a loyal customer base and a strong reputation for cross-border reliability. Nothing found so far is a reason to stop the transaction. Three red flags need to be dealt with in the price mechanism and the sale and purchase agreement (SPA) before signing on 29 January 2027. With those protections, we recommend proceeding at the headline enterprise value of EUR 42m.
+
+## 3. Financial
+
+- Revenue: EUR 61.0m in calendar 2025 (EUR 57.4m in 2024), growth of 6%.
+- EBITDA: EUR 5.6m in 2025, a margin of 9.2%. Larkfield's quality-of-earnings review adjusted reported EBITDA down by EUR 0.3m for one-off property income, giving normalised EBITDA of EUR 5.3m.
+- Customer concentration: top 10 customers are 58% of revenue; the largest is 14%. Seven of the top 10 have traded with Van Dijk for more than ten years.
+- Working capital: debtor days of 52, in line with the Dutch market. No unusual seasonal swings.
+- Net debt: EUR 6.8m, mainly truck finance leases. These are treated as debt in the EUR 42m enterprise value bridge.
+- Tax: no open tax audits. Transfer pricing is not an issue, as Van Dijk has no group companies outside the Netherlands.
+- Fuel: Van Dijk buys diesel on spot prices with no hedging. Kestrel fuel purchasing is expected to reduce this cost after completion.
+
+## 4. Legal
+
+- Corporate: Van Dijk Transport B.V. is wholly owned by Van Dijk Holding B.V. (the family holding company). The share capital is clean, with no options or pledges.
+- Licences: Community licence for international haulage is valid, with 180 certified copies (one per truck). UK operator requirements for cross-border work are met.
+- Contracts: 41 customer contracts reviewed. Six contain change-of-control clauses allowing the customer to terminate; together they are 11% of revenue. Management believes all six will consent, and we will seek consent letters before completion.
+- Litigation: two minor road-traffic claims, fully insured. One significant customs dispute (see Red flag 1).
+- Property: the Rotterdam depot (4.2 hectares) is leased until 2034 from a company owned by the Van Dijk family. Rent is at market level according to an independent valuation.
+
+## 5. Fleet
+
+- 180 trucks (tractor units), 236 trailers, including 40 refrigerated trailers.
+- Average truck age: 5.8 years; the oldest truck is 11 years old.
+- Emissions class: 142 trucks are Euro VI; 38 trucks are Euro V.
+- Maintenance: done in-house at the Rotterdam workshop. Service records are complete and well kept. The independent inspection of a sample of 30 trucks found no safety-critical defects.
+- Tachographs: all smart tachographs calibrated within the last 2 years.
+- Replacement plan: Van Dijk had planned to replace the Euro V trucks over 2027-2029 but has not ordered them (see Red flag 2).
+
+## 6. People
+
+- Headcount: 410 staff (about 290 drivers, 60 warehouse and workshop staff, 60 office and management staff).
+- Average length of service: 9 years. Driver turnover is 11% a year, below Kestrel's own rate.
+- Works council: Van Dijk has a works council (ondernemingsraad) under Dutch law. It must be consulted and give its advice on the transaction before signing becomes binding on the Van Dijk side. Counsel expects the process to take 4-6 weeks and does not expect opposition, provided we give written commitments on employment terms.
+- Collective agreement: drivers are covered by the Dutch sector collective labour agreement for road transport.
+- Pensions: staff are in the mandatory sector pension fund. An open question on historical overtime is covered in Red flag 3.
+- Key people: the operations director and the customs manager are critical to retention. Retention bonuses of EUR 150,000 in total are proposed, paid in two instalments over 18 months.
+
+## 7. IT systems
+
+- TMS: Van Dijk uses an older on-premise transport management system with limited support from its vendor. Migration to Kestrel Track is planned as part of integration and is expected to take 9-12 months.
+- Telematics: modern units in all trucks; data can feed Kestrel Track through a standard interface.
+- Customs: an in-house customs declaration tool integrated with Dutch customs systems. This must be kept running through integration.
+- Security: no MFA on remote access and shared administrator accounts on the depot servers. Kestrel IT Security would require MFA and named accounts within the first 100 days. No evidence of past breaches was found.
+- Licensing: all software appears properly licensed.
+
+## 8. Environmental
+
+- The Rotterdam depot has a fuel storage tank (50,000 litres) and a vehicle wash bay. Soil sampling found no contamination above Dutch intervention values.
+- Environmental permits are current.
+- Rotterdam and several Dutch cities are tightening zero-emission zones for freight from 2027-2030. The 38 Euro V trucks will face restrictions sooner than the rest of the fleet (see Red flag 2).
+- Van Dijk has no published emissions figures. Their scope 1 emissions would add an estimated 12,000-14,000 tCO2e a year to Kestrel's footprint, which affects the group net-zero 2045 trajectory and will need to be reported.
+
+## 9. Red flags and effect on price
+
+### Red flag 1: Pending customs dispute
+
+The Dutch customs authority has issued a post-clearance demand of EUR 1.7m for duty and penalties on goods Van Dijk declared on behalf of a customer in 2022-2023. Van Dijk disputes the demand and has appealed. Counsel rates the chance of losing as about 40%.
+
+Effect on price: no change to the headline EUR 42m. We require a specific indemnity from the sellers for the full amount, backed by EUR 2.0m held in escrow from the purchase price until the dispute is settled.
+
+### Red flag 2: Euro V trucks and zero-emission zones
+
+38 trucks (21% of the fleet) are Euro V. They will face access restrictions under city zero-emission rules and will need replacing earlier than Van Dijk's plan assumed. Larkfield estimates the extra capital cost of bringing replacement forward at EUR 1.3m.
+
+Effect on price: treat EUR 1.3m as a debt-like item in the enterprise-to-equity bridge. The headline enterprise value stays at EUR 42m, but the equity price paid falls by EUR 1.3m.
+
+### Red flag 3: Historical overtime and pension contributions
+
+Overtime pay for drivers in 2021-2024 may not have been included in pensionable pay as the sector pension fund rules require. If the fund claims arrears, the estimated cost is EUR 0.6m-0.9m including interest.
+
+Effect on price: specific indemnity from the sellers, capped at EUR 1.0m, valid for 5 years. No change to the headline enterprise value.
+
+### Summary of price effects
+
+    Item                                   Treatment                      Amount (EUR)
+    Headline enterprise value              Unchanged                      42.0m
+    Red flag 1 - customs dispute           Escrow + specific indemnity     2.0m held
+    Red flag 2 - Euro V replacement        Debt-like deduction            -1.3m
+    Red flag 3 - pension arrears           Specific indemnity (cap)        1.0m cap
+
+## 10. Next steps
+
+- Complete outstanding legal review of the six change-of-control contracts by 10 January 2027.
+- Agree escrow and indemnity terms in the SPA draft with the sellers' counsel.
+- Prepare works council information pack with Kestrel HR.
+- Final due diligence sign-off and Board paper by mid-January 2027, ahead of the signing target of 29 January 2027 and completion in Q2 2027.

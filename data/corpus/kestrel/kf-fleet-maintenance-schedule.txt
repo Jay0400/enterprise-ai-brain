@@ -1,0 +1,39 @@
+Fleet Maintenance Schedule
+
+Document control: CANARY-KF-U7I4TT · Confidential · Access: Operations
+Owner: Fleet Engineering Manager · Fleet: 340 HGVs, 60 vans · Rev. 4, September 2026
+
+1. SERVICE INTERVALS
+Class   Vehicles                    Interval
+HGV     tractor units and rigids    every 30,000 km or 10 weeks, whichever comes first
+VAN     3.5t panel vans             every 20,000 km or 12 months, whichever comes first
+TRL     trailers (incl. reefers)    safety inspection every 10 weeks; fridge unit service every 1,500 engine hours
+
+2. ANNUAL TEST / MOT
+- HGVs and trailers: annual test booked in the 8-week window before expiry; authorised testing slot at the site workshop where possible.
+- Vans: MOT from year 3, booked in the 4-week window before expiry.
+- Pre-test inspection 7 days before every test.
+
+3. TACHOGRAPH
+- Calibration every 2 years, and after any repair to the speedometer or tachograph system.
+- Download driver cards every 28 days and vehicle units every 90 days.
+
+4. TYRES
+- Tyre check weekly: tread depth, pressure, damage. Logged in DriverHub.
+- Minimum tread for replacement: 3 mm (HGV), 2 mm (van).
+
+5. WORKSHOPS
+Site    Workshop          Bays   Hours
+MAN-1   Trafford Workshop   6    Mon-Sat 06:00-22:00
+LDS-3   Leeds Workshop      3    Mon-Fri 06:00-20:00 (reefer specialist)
+BHM-2   Birmingham Bay      3    Mon-Fri 07:00-19:00
+BRS-4   Bristol Bay         2    Mon-Fri 07:00-18:00
+
+6. DEFECT CODES (DriverHub walkaround)
+DEF-01  Brakes / air system       VOR - do not drive
+DEF-02  Tyres / wheels            VOR if below minimum tread or damaged
+DEF-03  Lights / indicators       repair before next shift
+DEF-04  Mirrors / cameras         repair before next shift
+DEF-05  Fridge unit / TempTrak T4 logger fault   reefer off cold-chain work until fixed
+DEF-06  Bodywork / load security  workshop assessment within 24 hours
+VOR = vehicle off road.

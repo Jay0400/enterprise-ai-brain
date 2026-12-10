@@ -1,0 +1,99 @@
+Employee Relations Case Log 2026
+
+Document control: CANARY-BW-HE7W6Q | Confidential | Access: HR
+Maintained by: People team, employee relations (ER) desk
+Period: 1 January 2026 - 30 November 2026
+Last updated: 2 December 2026
+
+PURPOSE AND HANDLING
+- This log records every formal employee relations case opened in 2026.
+- Cases are anonymised. No names, initials, or employee IDs are recorded here;
+  the full case file is held in the restricted ER folder in PeopleHub.
+- Category codes: ATT = attendance, CON = conduct, GRV = grievance,
+  PEQ = pay equity, ACC = accommodation request, HAR = harassment complaint,
+  PERF = performance improvement plan (PIP).
+- Status codes: OPEN, INVESTIGATING, CLOSED.
+- Office codes: DEN = Denver HQ, AUS = Austin, TOR = Toronto, REM = remote (US).
+
+CASE ENTRIES
+
+ER-26-01
+  Office: DEN
+  Category: ATT (attendance)
+  Opened: 2026-01-19
+  Status: CLOSED (2026-03-06)
+  Summary: Repeated missed core hours (10:00-15:00 MT) over six weeks.
+  Outcome: Informal discussion, then written expectations agreed. Attendance
+           improved; no further action.
+
+ER-26-02
+  Office: REM
+  Category: ACC (accommodation request)
+  Opened: 2026-02-11
+  Status: CLOSED (2026-02-27)
+  Summary: Request for adjusted working pattern and ergonomic equipment on
+           medical grounds.
+  Outcome: Approved. Equipment funded outside the home-office stipend;
+           schedule adjusted within core hours.
+
+ER-26-03
+  Office: TOR
+  Category: CON (conduct)
+  Opened: 2026-04-02
+  Status: CLOSED (2026-05-14)
+  Summary: Customer data shared in an unapproved external tool, reported by
+           a peer.
+  Outcome: Investigation found a policy breach without malicious intent.
+           Written warning; security refresher training completed.
+
+ER-26-04
+  Office: AUS
+  Category: PEQ (pay equity)
+  Opened: 2026-05-20
+  Status: CLOSED (2026-07-31)
+  Summary: Pay-equity complaint. Employee raised that their base salary was
+           below that of peers at the same level and role in Austin.
+  Outcome: Resolved with an adjustment. Compensation review confirmed an
+           unexplained gap; base salary adjusted, backdated to 1 May 2026.
+           People team ran a wider equity check for the same job family
+           (no further gaps found).
+
+ER-26-05
+  Office: DEN
+  Category: GRV (grievance)
+  Opened: 2026-07-08
+  Status: CLOSED (2026-08-21)
+  Summary: Grievance about workload allocation and on-call rota fairness in
+           an engineering team.
+  Outcome: Upheld in part. On-call rota rebalanced; manager coaching agreed.
+
+ER-26-06
+  Office: AUS
+  Category: HAR (harassment complaint)
+  Opened: 2026-09-15
+  Status: INVESTIGATING
+  Summary: Complaint of inappropriate comments in team chat channels.
+  Outcome: Pending. External investigator engaged; interim measures in
+           place (reporting line changed). Target close: 2026-12-18.
+
+ER-26-07
+  Office: REM
+  Category: PERF (performance improvement plan)
+  Opened: 2026-10-26
+  Status: OPEN
+  Summary: Employee disputes the fairness of a PIP issued after the H1
+           calibration.
+  Outcome: Pending. PIP paused while HR reviews the evidence and the
+           calibration notes. Review meeting scheduled for 2026-12-14.
+
+SUMMARY (2026 YEAR TO DATE)
+  Total cases: 7
+  Closed: 5    Investigating: 1    Open: 1
+  By office: DEN 2, AUS 2, TOR 1, REM 2
+  Median time to close (closed cases): 42 days
+
+NOTES
+- Any case involving pay, harassment, or potential legal claims is copied to
+  the Head of People, Monica Reyes, within 2 business days of opening.
+- Do not copy entries from this log into email or chat. Link to the ER
+  folder instead.

@@ -1,0 +1,32 @@
+Supplier Payment Terms
+
+Document control: CANARY-KF-V207HZ · Confidential · Access: Finance
+Owner: Accounts Payable, Group Finance (MAN-1) · Review date: October 2026 · AP queries ext. 4415
+
+RULES
+- Standard terms: 60 days from invoice date (NET60).
+- Small suppliers (annual spend under GBP 100,000 or fewer than 50 staff): 30 days (NET30).
+- Purchase order (PO) required for any spend above GBP 5,000. No PO, no payment: AP will return the invoice.
+- Early-payment discount taken only where shown below and only if cash forecast allows.
+- Payment runs: Tuesday and Friday. Bank details changes verified by call-back on the supplier's known number before update.
+
+SUPPLIER LIST
+Code      Supplier (fictional)             Category                Terms   Early-payment discount
+SUP-1001  Fleetline Fuel Cards Ltd         Fuel card provider      NET60   none (weekly direct debit)
+SUP-1002  Northway Tyres Ltd               Tyre supplier           NET60   1.5% if paid in 14 days
+SUP-1003  Trakwise Telematics Ltd          Telematics              NET60   none
+SUP-1004  Albion Vehicle Leasing plc       HGV leasing             NET30   none (contractual monthly)
+SUP-1005  Pennant Trailer Rentals Ltd      Trailer hire            NET60   1.0% if paid in 10 days
+SUP-1006  Coldframe Refrigeration Ltd      Fridge unit servicing   NET60   2.0% if paid in 10 days
+SUP-1007  Hollins Workwear Ltd             PPE and hi-vis          NET30   none (small supplier)
+SUP-1008  Ridgeway Driver Agency Ltd       Agency drivers          NET30   none
+SUP-1009  Greenfuel HVO Supplies Ltd       HVO fuel for LDS-3      NET60   none
+SUP-1010  Calder Parts Distribution Ltd    Vehicle parts           NET60   1.5% if paid in 14 days
+SUP-1011  Brookside Cleaning Services      Site cleaning           NET30   none (small supplier)
+SUP-1012  Ironbridge Van Leasing Ltd       Van leasing             NET60   none
+
+NOTES
+- SUP-1001 fuel card statements are paid by direct debit; disputes must be raised within 14 days of the statement.
+- SUP-1004 leasing terms are fixed by contract and override the NET60 standard.
+- SUP-1008 agency invoices need timesheet approval by the site manager before payment.
+- New suppliers are set up only after a completed supplier form; the PO rule above GBP 5,000 applies from the first order.

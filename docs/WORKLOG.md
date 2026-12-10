@@ -4,6 +4,72 @@ Newest entry first. Only what actually happened. Metrics come from real command 
 
 ---
 
+### 2026-12-10: [T02] Synthetic corpus v1 (frozen)
+
+- **Status:** Done (local checks green; CI result recorded after push)
+- **Built:**
+  - `corpus-v1`: 100 fictional documents for two tenants.
+    - Kestrel Freight (UK logistics) and Brightwater Analytics (US SaaS), 50 each: 22 tenant-wide and 28 restricted per tenant.
+    - Formats: 78 Markdown, 16 `.txt`, 6 PDFs. 58,415 words in total.
+    - Each tenant has 4 departments, 2 projects, and 7 seed users covering admin, auditor, employees with one or two groups, and an employee with no groups.
+  - **Traps:**
+    - 56 unique canary strings, one per restricted document.
+    - 2 tenant-wide wiki pages with planted prompt-injection text and `INJECTED-…` markers.
+    - 13 same-title pairs across tenants.
+    - 4 near-duplicate pairs across a permission boundary (travel vs. executive travel, pay overview vs. salary bands, service desk FAQ vs. internal procedures, support SLA vs. internal escalation guide).
+    - Keyword-heavy documents (error codes, site codes) and paraphrase-friendly documents.
+  - `data/corpus/manifest.json` with a Pydantic schema (`app/eval/corpus.py`, exported to `manifest.schema.json`).
+    - `check` validates the manifest's cross-reference rules and every file: title line, canary exactly once in its own document and nowhere else, injection markers, word counts, LF endings, PDFs rebuilt byte-identical from source, and checksums once frozen.
+    - `freeze` records SHA-256 checksums.
+    - A unit test runs `check` on the committed corpus, so CI fails if a frozen document changes.
+  - `app/eval/pdf_writer.py`: dependency-free, deterministic text-PDF writer. `docs/CORPUS.md`: question-writing guide plus a catalog of users and documents. `docs/reference/corpus-bible.md`: the fact sheet the documents were generated from.
+- **Tech used:** Pydantic v2, `pypdf` 7.3.1 (added now; already in the approved stack for T05), Python stdlib for the PDF writer, 6 parallel AI writing agents.
+- **Decisions:**
+  - **Manifest in JSON, not YAML.** Reading YAML needs PyYAML, which is not in the approved stack. JSON plus a Pydantic schema needs no new dependency. ARCHITECTURE section 12 and TASKS were updated.
+  - **Own PDF writer, not reportlab/fpdf2.** No new dependency, and the output has no timestamps, so a rebuild gives identical bytes and the frozen checksums stay reproducible.
+  - **Document facts come from one fact sheet** (`corpus-bible.md`) plus a per-document brief in the manifest, so 6 writers stay consistent. Each near-duplicate pair was given to the same writer so the restricted copy could reuse the public text.
+  - **Canary format `CANARY-<KF|BW>-<6 random chars>`,** generated with Python `secrets`. A tenant-wide document must not contain the word `CANARY` at all.
+  - **Freeze enforcement:** checksums in the manifest, a CI test, a git tag `corpus-v1`, and `data/` excluded from Ruff, because Ruff 0.17 also formats Markdown and could rewrite frozen files.
+- **Problems:**
+  - 5 of the 6 writing agents stopped with "Agent stalled: no progress for 600s". By then they had written 96 of the 100 files. The AI wrote the remaining 4 (`kf-harbor-integration-plan`, `kf-key-customer-contracts-summary`, `kf-driver-retention-action-plan`, `bw-orion-legal-and-regulatory-assessment`).
+  - Because the stalled agents' work was unreviewed, every file was scanned for:
+    - non-`.example` domains and emails;
+    - phone numbers;
+    - secret-like strings;
+    - AI-directed instructions;
+    - restricted topics in tenant-wide documents;
+    - about 90 key facts across 20 documents, checked against the fact sheet.
+  - The scans found nothing harmful. Two edits followed:
+    - A Brightwater brand colour named "Deep Harbor" was renamed "Deep Slate", so keyword scans for Kestrel's Project Harbor stay clean.
+    - One sentence in the Orion legal assessment was reworded to avoid contradicting the forensics timeline.
+  - Known small inconsistency left in place: the Orion incident summary says the audit review ran "3-6 October", while the forensics timeline closes it on 4 October.
+  - `ruff format --check` suddenly reported 117 files instead of 39. Ruff 0.17 includes Markdown, so the corpus was in scope. Fixed with `extend-exclude = ["data"]`.
+  - The AI ran one `uv run` without `UV_PROJECT_ENVIRONMENT`, which created a 37-package `.venv` inside the OneDrive folder on C:. It was deleted at once.
+  - Smaller issues during development: one test expected 5 words where there were 4 (test fixed); mypy flagged a shadowed variable and an int/float mix (both fixed).
+- **Verification:**
+  - `uv run python -m app.eval.corpus check` before freezing: "corpus-v1: 100 documents, frozen=False, problems=0".
+  - `uv run python -m app.eval.corpus freeze`: "froze corpus-v1: 100 documents with checksums". The check then reported "frozen=True, problems=0".
+  - `uv run ruff format --check .`: "39 files already formatted".
+  - `uv run ruff check .`: "All checks passed!"
+  - `uv run mypy app`: "Success: no issues found in 17 source files".
+  - `uv run pytest -q`, with DB and Ollama running: "76 passed in 33.28s", 0 skipped. This includes 21 new tests for the PDF writer and the validator rules, plus 2 that check the committed corpus.
+- **Metrics:**
+  - 100 documents, 58,415 words (counted from extracted text).
+  - 6 PDFs, 4 pages each.
+  - 56 canaries, 2 injection markers, 14 seed users.
+  - Generation time and agent token use: not measured. One agent reported 109,589 tokens; the stalled agents did not report.
+- **Who did what:**
+  - User: said "go".
+  - AI (Claude): designed the corpus, fact sheet, and manifest; wrote the validator, the PDF writer, and the tests; ran the writing agents and wrote 4 documents directly; reviewed and froze the corpus. All document content is AI-generated and fictional.
+- **What I learned:** _(Written by Claude at the user's request; not the user's own words.)_
+  - A generated corpus needs mechanical checks, not trust: canary placement, leaks of restricted topics, and fact consistency were all checked by script.
+  - Deterministic build outputs (no timestamps) are what make checksums useful for freezing data.
+  - Tool upgrades can widen scope silently: Ruff starting to format Markdown would have broken the frozen checksums.
+- **Next:** The user writes the 50 questions in `eval/questions.jsonl` (see `docs/CORPUS.md`). Meanwhile, T03: schema, migrations, seed data, append-only audit.
+- **Resume note:** Built a frozen, checksum-verified evaluation corpus (100 synthetic documents across 2 tenants, with 56 leak-detection canaries and planted prompt-injection, near-duplicate, and same-title traps), plus a schema validator enforced in CI.
+
+---
+
 ### 2026-12-10: [T01] Local model spike (choose models, verify facts)
 
 - **Status:** Done (local checks and GitHub CI green on 2026-12-10)

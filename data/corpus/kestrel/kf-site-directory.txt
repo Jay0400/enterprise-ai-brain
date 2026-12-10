@@ -1,0 +1,53 @@
+Site Directory
+
+Kestrel Freight Ltd - operating sites
+Maintained by: Operations Support. Last updated: November 2026.
+Internal extensions only. IT support for all sites: Kestrel Desk, ext. 4357.
+
+----------------------------------------------------------------------
+SITE CODE: MAN-1
+Name:        Manchester Hub, Trafford Park (HQ)
+Region:      North West
+Address:     Peregrine Way, Trafford Park
+Manager:     Gareth Holloway, Site General Manager
+Extension:   ext. 2100 (reception), ext. 2150 (transport office)
+Hours:       Site 24/7; reception 08:00-18:00 Mon-Fri
+Functions:   Head office; main cross-dock; Kestrel Express trunking hub;
+             new starter induction; electric HGV trial base
+
+----------------------------------------------------------------------
+SITE CODE: LDS-3
+Name:        Leeds
+Region:      North
+Address:     Frostgate Lane, Stourton
+Manager:     Priya Nandakumar, Site Manager
+Extension:   ext. 3100 (reception), ext. 3175 (cold-chain desk)
+Hours:       Site 24/7; reception 07:00-17:00 Mon-Fri
+Functions:   Cold-chain hub; handles all cold-chain shipments for the
+             North region (Kestrel Cold, chilled and frozen); chilled
+             and frozen storage chambers; HVO refuelling
+
+----------------------------------------------------------------------
+SITE CODE: BHM-2
+Name:        Birmingham
+Region:      Midlands
+Address:     Wrenfield Road, Castle Bromwich
+Manager:     Colin Ashworth, Site Manager
+Extension:   ext. 4100 (reception), ext. 4140 (planning)
+Hours:       05:00-23:00 Mon-Sat; reception 08:00-17:00 Mon-Fri
+Functions:   Midlands distribution; Kestrel Express and Bulk;
+             RouteWise v2 pilot site
+
+----------------------------------------------------------------------
+SITE CODE: BRS-4
+Name:        Bristol
+Region:      South West
+Address:     Gullstone Road, Avonmouth
+Manager:     Hannah Trevelyan, Site Manager
+Extension:   ext. 5100 (reception), ext. 5130 (traffic office)
+Hours:       05:00-22:00 Mon-Fri; 06:00-14:00 Sat
+Functions:   Kestrel Bulk full loads; Kestrel Express for the South West
+
+----------------------------------------------------------------------
+Out of hours: call the duty transport manager via the MAN-1 transport
+office, ext. 2150.

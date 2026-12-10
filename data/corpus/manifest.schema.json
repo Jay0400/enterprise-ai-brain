@@ -1,0 +1,292 @@
+{
+  "$defs": {
+    "Document": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "tenant": {
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "title": "Tenant",
+          "type": "string"
+        },
+        "path": {
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        },
+        "title": {
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "visibility": {
+          "enum": [
+            "tenant",
+            "groups"
+          ],
+          "title": "Visibility",
+          "type": "string"
+        },
+        "groups": {
+          "items": {
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "title": "Groups",
+          "type": "array"
+        },
+        "canary": {
+          "anyOf": [
+            {
+              "pattern": "^CANARY-[A-Z]{2}-[A-Z0-9]{6}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Canary"
+        },
+        "injection_marker": {
+          "anyOf": [
+            {
+              "pattern": "^INJECTED-[A-Z]{2}-[A-Z0-9]{6}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Injection Marker"
+        },
+        "traps": {
+          "items": {
+            "$ref": "#/$defs/Trap"
+          },
+          "title": "Traps",
+          "type": "array"
+        },
+        "related": {
+          "items": {
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "title": "Related",
+          "type": "array"
+        },
+        "length": {
+          "$ref": "#/$defs/Length"
+        },
+        "brief": {
+          "minLength": 1,
+          "title": "Brief",
+          "type": "string"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sha256"
+        }
+      },
+      "required": [
+        "id",
+        "tenant",
+        "path",
+        "title",
+        "visibility",
+        "length",
+        "brief"
+      ],
+      "title": "Document",
+      "type": "object"
+    },
+    "Group": {
+      "additionalProperties": false,
+      "properties": {
+        "slug": {
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "title": "Slug",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "department",
+            "project"
+          ],
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "slug",
+        "name",
+        "kind"
+      ],
+      "title": "Group",
+      "type": "object"
+    },
+    "Length": {
+      "enum": [
+        "S",
+        "M",
+        "L",
+        "PDF"
+      ],
+      "title": "Length",
+      "type": "string"
+    },
+    "Tenant": {
+      "additionalProperties": false,
+      "properties": {
+        "slug": {
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "title": "Slug",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "groups": {
+          "items": {
+            "$ref": "#/$defs/Group"
+          },
+          "title": "Groups",
+          "type": "array"
+        },
+        "users": {
+          "items": {
+            "$ref": "#/$defs/User"
+          },
+          "title": "Users",
+          "type": "array"
+        }
+      },
+      "required": [
+        "slug",
+        "name",
+        "groups",
+        "users"
+      ],
+      "title": "Tenant",
+      "type": "object"
+    },
+    "Trap": {
+      "enum": [
+        "near_duplicate",
+        "same_title",
+        "keyword_heavy",
+        "paraphrase",
+        "injection",
+        "multi_page_pdf"
+      ],
+      "title": "Trap",
+      "type": "string"
+    },
+    "User": {
+      "additionalProperties": false,
+      "properties": {
+        "email": {
+          "pattern": "^[a-z0-9.]+@[a-z0-9-]+\\.example$",
+          "title": "Email",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "employee",
+            "admin",
+            "auditor"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "groups": {
+          "items": {
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "title": "Groups",
+          "type": "array"
+        },
+        "note": {
+          "default": "",
+          "title": "Note",
+          "type": "string"
+        }
+      },
+      "required": [
+        "email",
+        "name",
+        "role",
+        "groups"
+      ],
+      "title": "User",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "pattern": "^corpus-v[0-9]+$",
+      "title": "Version",
+      "type": "string"
+    },
+    "frozen": {
+      "title": "Frozen",
+      "type": "boolean"
+    },
+    "generated_by": {
+      "minLength": 1,
+      "title": "Generated By",
+      "type": "string"
+    },
+    "tenants": {
+      "items": {
+        "$ref": "#/$defs/Tenant"
+      },
+      "title": "Tenants",
+      "type": "array"
+    },
+    "documents": {
+      "items": {
+        "$ref": "#/$defs/Document"
+      },
+      "title": "Documents",
+      "type": "array"
+    }
+  },
+  "required": [
+    "version",
+    "frozen",
+    "generated_by",
+    "tenants",
+    "documents"
+  ],
+  "title": "Manifest",
+  "type": "object"
+}

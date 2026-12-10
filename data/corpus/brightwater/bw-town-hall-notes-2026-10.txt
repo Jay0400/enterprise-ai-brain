@@ -1,0 +1,72 @@
+Town Hall Notes - October 2026
+
+Brightwater Analytics, Inc. - company town hall
+Date: Thursday 15 October 2026, 11:00-12:00 Mountain Time
+Location: Denver HQ (4th floor) and video call
+Host: Dana Whitfield, CEO
+Also presenting: Arjun Mehta (CTO), Lauren Brooks (CFO), Monica Reyes (Head of People)
+Notes taken by: Internal Communications
+
+1. OPENING - DANA WHITFIELD
+
+Dana thanked everyone for a strong third quarter and welcomed the 22 people
+who joined since the July town hall. Headline news: our ARR passed $60m
+this quarter. Dana said the milestone reflects customers expanding their use
+of Pulse and adding Tide and Beacon, and credited Customer Success for
+renewal work over the summer.
+
+2. BUSINESS UPDATE - LAUREN BROOKS
+
+Lauren repeated that ARR passed $60m and that we now serve more than 1,100
+customers. She did not share other financial figures and said the full-year
+picture will be covered at the January town hall once the year closes.
+Spending discipline continues: teams should keep following the Travel and
+Expense Policy.
+
+3. PRODUCT AND ENGINEERING - ARJUN MEHTA
+
+- Brightwater Insight 7.4 is rolling out now: dashboard version history in
+  Pulse, incremental sync for more Tide connectors, and composite alerts in
+  Beacon.
+- Reminder: API v1 will be retired on 30 June 2027. Customers must move
+  to /v2 before then. Customer-facing teams should check whether their
+  accounts still call v1 and point them to the migration guide.
+- Looking ahead, Arjun said "a forecasting product is coming next year."
+  He did not give further details and asked people not to speculate with
+  customers.
+
+4. PEOPLE - MONICA REYES
+
+- We plan to open 35 new roles in 2027, mostly in Engineering, Customer
+  Success, and Support, spread across the US and Canada.
+- Employee referrals are encouraged; the referral process is in PeopleHub.
+- Open enrollment for 2027 benefits runs 1-15 November 2026.
+- Recharge week: the company is closed 24 December 2026 to 1 January 2027.
+
+5. Q&A
+
+Q: Will the 35 new roles be remote or office-based?
+A (Monica): Remote-first as usual. Anyone hired must live in the US or
+Canada. Some roles may suit people near Denver, Austin, or Toronto, but
+office attendance stays optional.
+
+Q: Can you say anything more about the forecasting product, for example
+when it launches or what it costs?
+A (Dana): Not yet. All we can say today, internally or externally, is that
+a forecasting product is coming next year. More will be shared when we are
+ready.
+
+Q: What happens to customers who are still on API v1 after June?
+A (Arjun): Their v1 calls will stop working on 30 June 2027. v1 responses
+already carry deprecation headers, and from March they will also include a
+warning. Customer Success is contacting Enterprise accounts directly.
+
+Q: Are there changes to the review cycle this year?
+A (Monica): No. H2 reviews happen in January as usual, and pay rises take
+effect on 1 February.
+
+6. CLOSE
+
+Dana closed by thanking teams for their work and reminding everyone to take
+real time off over recharge week. The next town hall is in January 2027.
+A recording is available on the internal wiki for two weeks.

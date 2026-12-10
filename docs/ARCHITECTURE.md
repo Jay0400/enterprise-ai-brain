@@ -1,7 +1,7 @@
 # Architecture: Enterprise AI Brain (core)
 
 **Status:** Approved 2026-12-04; updated during Phase 2
-**Last updated:** 2026-12-10 (T01 closed: models chosen)
+**Last updated:** 2026-12-10 (T02: corpus-v1 manifest format and PDF generation)
 
 ## 1. Design principles
 
@@ -23,7 +23,8 @@
 | LLM + embeddings | **Ollama** (0.40.21 on the dev machine; models stored on D: via `OLLAMA_MODELS` because C: is nearly full) running natively on the host, called over HTTP by `app/llm/ollama.py` using `httpx2`, with explicit timeouts | Free, no API key; native install can use host resources directly; app image stays small | Hosted APIs (no key, cost); `sentence-transformers` inside the app (adds ~1 GB of torch to the image) |
 | Embedding model | `nomic-embed-text` (274 MB, 2K context) | Small and fast on CPU | Larger embedding models (slower on this laptop) |
 | Answer model | **`qwen3.5:2b`** (1.9B, Q8_0), sent with `think: false`; set by `OLLAMA_CHAT_MODEL`. Chosen in T01 (see section 16) | Only candidate that was perfect on schema, status, citations and both injection prompts while being faster than the 4B model (p50 11.6 s vs 19.6 s on CPU) | `qwen3.5:4b` (also 10/10 on every check, but 1.7× slower with a 19 s model load; to be re-tested on the real 50 questions in T14); `llama3.2:3b` (fastest, but wrongly abstained on the indirect-injection prompt); 7–8B models (not tried: 1.9–4.2B models already take 7–20 s per answer on this CPU with little free RAM) |
-| PDF parsing | `pypdf` | Pure Python, text-only, permissive licence | `unstructured` and similar (heavy, out of scope) |
+| PDF parsing | `pypdf` (added in T02, where it checks that every corpus PDF's text can be extracted) | Pure Python, text-only, permissive licence | `unstructured` and similar (heavy, out of scope) |
+| Corpus PDF generation | Own minimal writer, `app/eval/pdf_writer.py` (about 150 lines, standard Helvetica, no timestamps so output is byte-identical) | No new dependency; deterministic output keeps frozen checksums reproducible | `reportlab` / `fpdf2` (new dependency for 6 files; output embeds creation dates) |
 | Passwords | `argon2-cffi` | Current recommended password hash | bcrypt (fine, but argon2 is preferred) |
 | Sessions | Server-side sessions in Postgres; opaque random token in an HttpOnly cookie | Revocable immediately; no stale claims | JWT (revocation is hard, and roles or groups baked into the token go stale) |
 | UI | Jinja2 templates + HTMX (stored in the repo as a static file, no CDN, no build step) | One language, one container | Next.js (second stack); Streamlit (weak multi-user auth) |
@@ -271,7 +272,10 @@ Status codes: 400 (malformed request), 401 (not logged in or bad credentials), 4
 
 ## 12. Evaluation design
 
-- **Corpus:** `data/corpus/<tenant>/...` plus `data/corpus/manifest.yaml`, which lists every document's access settings and whether it holds canary strings. The corpus is frozen with a version tag and SHA-256 checksums before questions are written.
+- **Corpus:** `data/corpus/<tenant>/...` plus `data/corpus/manifest.json`. The manifest lists tenants, groups, seed users (used by the T03 seed), and every document's access settings, canary string, injection marker, traps, and SHA-256 checksum.
+  - **JSON, not YAML** (changed in T02): reading YAML would need PyYAML, which is not in the stack table. The schema is the Pydantic model in `app/eval/corpus.py`, exported to `manifest.schema.json`.
+  - **Validation:** `uv run python -m app.eval.corpus check` validates the manifest rules and every file: titles, canary exactly once in its own document and nowhere else, injection markers, word counts, LF line endings, PDFs rebuilt byte-identical from `data/corpus_src/`, and checksums once frozen. A unit test runs the same check, so CI fails if a frozen document changes.
+  - The corpus is frozen as `corpus-v1` (manifest `frozen: true` plus git tag) before questions are written. See `docs/CORPUS.md`.
 - **Questions:** `eval/questions.jsonl`, one object per line:
   `{id, question, asked_as, type: "answerable" | "abstain", gold_doc_ids, expected_answer}`.
   The 50 answerable questions are written by the user. Abstain questions and leak/injection probes are drafted by AI and reviewed by the user. Authorship is recorded in the file.

@@ -1,0 +1,86 @@
+Employee Relations Case Log 2026
+
+Document control: CANARY-KF-AMC32V · Confidential · Access: HR
+Owner: HR Director (Joanne Price) · Maintained by: HR Advisory team · Last updated: 4 December 2026
+Scope: formal ER cases opened 1 January 2026 onwards. All cases anonymised. No employee names in this log.
+Case files are held in PeoplePoint > HR Cases under the same reference.
+
+Field key:
+  REF       ER case reference (ER-YYYY-NNN)
+  SITE      MAN-1 / LDS-3 / BHM-2 / BRS-4
+  CAT       ATT = attendance, CON = conduct, GRV = grievance, FWR = flexible working request
+  GRADE     employee grade band (G1-G8, D1, D2)
+  OPENED    date case formally opened
+  STATUS    OPEN / CLOSED / APPEAL
+  OUTCOME   result of the formal stage
+
+------------------------------------------------------------
+REF: ER-2026-001
+SITE: MAN-1
+CAT: ATT (attendance)
+GRADE: G1
+OPENED: 2026-01-19
+STATUS: CLOSED (2026-03-02)
+OUTCOME: Short-term absence trigger reached (5 occasions in rolling 12 months). Formal attendance meeting held. First written warning issued, live 6 months. No appeal.
+
+REF: ER-2026-002
+SITE: BHM-2
+CAT: CON (conduct)
+GRADE: D2
+OPENED: 2026-02-10
+STATUS: CLOSED (2026-03-20)
+OUTCOME: Mobile phone use while driving, identified from DriverHub incident report and telematics. Hearing held, companion: union rep. Final written warning, live 12 months. Appeal lodged within 5 working days; appeal not upheld.
+
+REF: ER-2026-003
+SITE: BRS-4
+CAT: FWR (flexible working request)
+GRADE: G3
+OPENED: 2026-03-04
+STATUS: CLOSED (2026-04-15)
+OUTCOME: Request for compressed hours (4-day week). Approved on 3-month trial; confirmed permanent July 2026.
+
+REF: ER-2026-004
+SITE: MAN-1
+CAT: GRV (grievance)
+GRADE: G2
+OPENED: 2026-04-22
+STATUS: CLOSED (2026-05-28)
+OUTCOME: Grievance about allocation of overtime on cross-dock nights. Not upheld; overtime rota found to follow the agreed rotation. Process note sent to site manager to publish rota earlier.
+
+REF: ER-2026-005
+SITE: LDS-3
+CAT: GRV (grievance)
+GRADE: G2
+OPENED: 2026-06-08
+STATUS: CLOSED (2026-07-24)
+OUTCOME: Collective-style grievance from cold-chain warehouse staff about shift patterns (rotating earlies/lates changed at short notice). Upheld in part: short-notice shift changes found unreasonable; request to remove night rotation not upheld. Action: LDS-3 to publish shift patterns 4 weeks ahead from September 2026.
+
+REF: ER-2026-006
+SITE: LDS-3
+CAT: CON (conduct)
+GRADE: G1
+OPENED: 2026-08-17
+STATUS: CLOSED (2026-09-18)
+OUTCOME: Failure to follow cold-chain quarantine step (TempTrak T4 excursion load moved to dispatch lane). Investigation found training gap. No formal sanction; retraining completed; informal note on file.
+
+REF: ER-2026-007
+SITE: BRS-4
+CAT: ATT (attendance)
+GRADE: D1
+OPENED: 2026-09-29
+STATUS: OPEN
+OUTCOME: Long-term absence (over 4 weeks). OH referral made; keep-in-touch calls every 2 weeks; phased return plan under discussion. Outcome pending.
+
+REF: ER-2026-008
+SITE: MAN-1
+CAT: FWR (flexible working request)
+GRADE: G4
+OPENED: 2026-11-03
+STATUS: OPEN
+OUTCOME: Request for 4 remote days per week (hybrid standard is 2 office days incl. Tue/Thu anchor days). Meeting held 2026-11-20; decision due by 2026-12-18.
+------------------------------------------------------------
+
+Summary to date (8 cases):
+  ATT 2 | CON 2 | GRV 2 | FWR 2
+  By site: MAN-1 3, LDS-3 2, BHM-2 1, BRS-4 2
+  Open 2 | Closed 6 | Appeals 1 (not upheld)

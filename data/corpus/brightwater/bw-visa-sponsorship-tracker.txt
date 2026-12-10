@@ -1,0 +1,31 @@
+Visa Sponsorship Tracker
+
+Document control: CANARY-BW-AUGX92 | Confidential | Access: HR
+Owner: People Operations (immigration desk) | Updated: 1 December 2026
+
+Immigration counsel retained: Ashby Lane Immigration LLP (fictional), on
+annual retainer since March 2025. All filings go through counsel.
+
+ACTIVE CASES (initials only)
+
+VS-01 | J.R. | H-1B extension    | DEN | Petition filed, receipt received | Current status expires 2027-02-28
+VS-02 | A.N. | TN (initial)      | AUS | Approved at port of entry        | Renewal due 2029-11-03
+VS-03 | M.K. | L-1B (TOR -> DEN) | DEN | Awaiting counsel review of docs  | Docs to counsel by 2026-12-18
+VS-04 | S.P. | H-1B transfer     | AUS | Approved                         | I-9 re-verification by 2026-12-20
+VS-05 | D.O. | TN renewal        | DEN | In preparation                   | Current TN expires 2027-01-31
+VS-06 | L.W. | H-1B cap lottery  | REM | Registration planned             | Registration window opens March 2027
+
+VISA TYPES
+- H-1B: specialty occupation; cap registration in March each year.
+- TN: Canadian and Mexican citizens under the trade agreement; 3-year terms.
+- L-1: intracompany transfer, here from the Toronto office to the US.
+
+PROCESS NOTES
+1. Hiring managers flag sponsorship needs before an offer is made.
+2. People Ops opens a VS entry and sends the case to counsel within
+   3 business days.
+3. Deadlines are tracked 90 days ahead; reminders go to the employee and
+   manager at 90, 60, and 30 days.
+4. Brightwater pays all filing and counsel fees for employee petitions.
+5. Do not store passport scans or case documents in this tracker; they are
+   held by counsel and in the restricted PeopleHub folder.

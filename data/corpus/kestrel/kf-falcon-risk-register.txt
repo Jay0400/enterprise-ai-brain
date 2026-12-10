@@ -1,0 +1,37 @@
+Project Falcon Risk Register
+
+Document control: CANARY-KF-CETV2G - Confidential - Access: Project Falcon
+Register owner: Marta Kowalski (PM) - Reviewed at the fortnightly project board - Last update: 2026-11-25
+Scale: Likelihood (L) and Impact (I) rated 1-5. Score = L x I.
+
+R-01  Dispatcher adoption low at MAN-1 (largest site)
+      L 3 | I 4 | Score 12 | Owner: MAN-1 site champion
+      Mitigation: hands-on training in February 2027; floor walkers in go-live week.
+
+R-02  Restricted roads (low bridges, narrow access) missing from road network data
+      L 4 | I 4 | Score 16 | Owner: Leo Chen
+      Mitigation: import restricted-road layer; driver feedback loop via DriverHub.
+
+R-03  Peak-season freeze clashes with rollout preparation
+      L 4 | I 3 | Score 12 | Owner: Marta Kowalski
+      Mitigation: code freeze 22 Nov - 24 Dec 2026; all pre-go-live fixes scheduled for January 2027; no slip to 1 March 2027 go-live accepted without steering-group approval.
+
+R-04  LDS-3 cold-chain constraints (pre-cooling, 2-8 C and -18 C windows) not handled correctly
+      L 3 | I 5 | Score 15 | Owner: LDS-3 site champion
+      Mitigation: dedicated test cycle at LDS-3 in January 2027; LDS-3 can stay on v1.9 if tests fail.
+
+R-05  Kestrel Track sync load increases with more frequent re-plans
+      L 3 | I 4 | Score 12 | Owner: Dispatch Platform team
+      Mitigation: scale track-sync from 2 to 4 pods; alert if track_sync_lag_seconds > 600; KF-305 monitoring.
+
+R-06  Budget overrun against GBP 2.4m
+      L 2 | I 3 | Score 6 | Owner: Finance partner
+      Mitigation: monthly spend review; 10% contingency held by sponsor Fiona Hale.
+
+R-07  Database connection-pool pressure from extra optimiser workers (repeat of 14 Aug 2026 KF-219 outage)
+      L 2 | I 5 | Score 10 | Owner: Leo Chen
+      Mitigation: CI guard on pool.max_size (50); load test at 2x peak volume.
+
+R-08  Key-person dependency on engineering lead
+      L 2 | I 4 | Score 8 | Owner: Martin Cole
+      Mitigation: second engineer paired on solver code; runbooks written by January 2027.

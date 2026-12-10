@@ -1,0 +1,106 @@
+API Error Codes
+
+Brightwater Insight API - error code reference
+API version: v2
+Base URL: https://api.brightwater.example/v2
+Maintained by: Platform API team
+Last updated: November 2026
+
+FORMAT
+------
+Every error response has an HTTP status code and a JSON body with the fields
+"code" (for example BW-E2004), "message", and "request_id". Quote the
+request_id when you open a support ticket. Codes are grouped by range:
+
+  BW-E1xxx  authentication and authorization
+  BW-E2xxx  resources (datasets, dashboards, workspaces)
+  BW-E3xxx  Tide pipelines and schemas
+  BW-E4xxx  request limits and validation
+  BW-E5xxx  upstream and server-side errors
+
+CODES
+-----
+
+BW-E1001  Access token expired
+  HTTP:  401 Unauthorized
+  Cause: The OAuth access token is past its expiry time.
+  Fix:   Request a new access token with your refresh token and retry.
+
+BW-E1003  Invalid API key
+  HTTP:  401 Unauthorized
+  Cause: The API key is malformed, revoked, or belongs to another workspace.
+  Fix:   Check the key in Settings > API Keys. Create a new key if it was
+         revoked. Never embed keys in client-side code.
+
+BW-E1007  Insufficient scope
+  HTTP:  403 Forbidden
+  Cause: The token or key is valid but lacks the scope for this endpoint
+         (for example, pipelines:write).
+  Fix:   Ask a workspace admin to grant the scope, then issue a new token.
+
+BW-E2004  Dataset not found
+  HTTP:  404 Not Found
+  Cause: The dataset ID does not exist or was deleted, or the caller cannot
+         see it.
+  Fix:   List datasets with GET /v2/datasets and confirm the ID and workspace.
+
+BW-E2011  Dashboard locked for editing
+  HTTP:  409 Conflict
+  Cause: Another user or process holds the edit lock on a Pulse dashboard.
+  Fix:   Wait for the lock to release (maximum 10 minutes) and retry.
+
+BW-E3100  Pipeline schema mismatch
+  HTTP:  422 Unprocessable Entity
+  Cause: The source schema in a Tide pipeline no longer matches the mapped
+         target schema (a column was renamed, removed, or changed type).
+  Fix:   Open the pipeline in Tide, run "Refresh schema", update the
+         mapping, and re-run.
+
+BW-E3104  Pipeline already running
+  HTTP:  409 Conflict
+  Cause: A run was triggered while the same Tide pipeline is still running.
+  Fix:   Poll GET /v2/pipelines/{id}/runs and trigger again after completion.
+
+BW-E4001  Invalid request body
+  HTTP:  400 Bad Request
+  Cause: The JSON body failed validation (missing field, wrong type).
+  Fix:   Check the "details" array in the response for the failing field.
+
+BW-E4290  Rate limit exceeded
+  HTTP:  429 Too Many Requests
+  Cause: The API key exceeded its per-minute request limit:
+           Growth      600 requests per minute per API key
+           Enterprise  1,200 requests per minute per API key
+  Fix:   Respect the Retry-After header (seconds) before retrying. Use
+         exponential backoff, cache results, and batch requests. Do not
+         rotate between keys to avoid the limit.
+
+BW-E5002  Upstream connector timeout
+  HTTP:  504 Gateway Timeout
+  Cause: A Tide connector waited more than 120 seconds for the customer's
+         upstream source (database, warehouse, or SaaS application).
+  Fix:   Check that the source is reachable and not overloaded, reduce the
+         sync window, then retry. Repeated errors: open a support ticket.
+
+BW-E5000  Internal server error
+  HTTP:  500 Internal Server Error
+  Cause: An unexpected error on the Brightwater side.
+  Fix:   Retry with backoff. If it persists, check status.brightwater.example
+         and contact Support with the request_id.
+
+BW-E5031  Service temporarily unavailable
+  HTTP:  503 Service Unavailable
+  Cause: Planned maintenance or temporary overload.
+  Fix:   Respect Retry-After and retry. Maintenance windows are announced
+         on the status page.
+
+API v1
+------
+API v1 is retired on 30 June 2027 (announced in Brightwater Insight 7.4).
+Migrate all integrations to /v2 before that date. v1 error codes are not
+listed here.
+
+SUPPORT
+-------
+Open tickets through the Brightwater Insight help center. Include the error
+code, the request_id, the endpoint, and the time of the request in UTC.

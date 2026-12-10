@@ -67,7 +67,7 @@ uv run ruff format --check . && uv run ruff check . && uv run mypy app && uv run
 - **Acceptance:** a model is chosen and recorded in ARCHITECTURE.md with measured numbers; facts in ARCHITECTURE section 15 are marked verified or corrected.
 - **Metrics:** tokens/s (prompt and generation), schema-valid rate, peak RAM (if observable).
 
-### - [ ] T02: Synthetic corpus v1 (frozen)
+### - [x] T02: Synthetic corpus v1 (frozen)
 
 - **Story:** As the evaluator, I have a realistic two-tenant corpus with known access rules, so the questions and leak tests have ground truth.
 - **Scope:**
@@ -78,7 +78,7 @@ uv run ruff format --check . && uv run ruff check . && uv run mypy app && uv run
     - same-title documents in both tenants;
     - unique canary strings in every restricted document;
     - keyword-heavy content (codes, product names) and paraphrase-friendly content.
-  - `manifest.yaml` with access settings; version tag and SHA-256 checksums.
+  - `manifest.json` (changed from YAML in T02; see ARCHITECTURE section 12) with access settings; version tag and SHA-256 checksums.
   - Seed users: about 6 per tenant covering every role and group combination that matters.
 - **Acceptance:**
   - The manifest validates against the schema.

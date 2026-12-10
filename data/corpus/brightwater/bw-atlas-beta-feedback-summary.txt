@@ -1,0 +1,44 @@
+Project Atlas Beta Feedback Summary
+
+Document control: CANARY-BW-GT1D4A · Confidential · Access: Project Atlas
+Prepared by: Product Research, for PM Ines Carvalho
+Period covered: August - November 2026
+Product: Brightwater Forecast (beta)
+
+OVERVIEW
+- Beta participants: 42 customers
+- Survey responses: 36 of 42 customers (86%)
+- Overall satisfaction: 4.2 / 5
+- Would recommend to a peer: 31 of 36 respondents
+
+TOP REQUESTS (number of customers asking)
+1. Seasonality controls - let users mark holiday periods and set weekly or yearly seasonality (24)
+2. Export to Pulse - place a forecast directly on a Pulse dashboard next to actuals (21)
+3. Forecast-based Beacon alerts - alert when actuals leave the confidence range (14)
+4. CSV download of forecast values (9)
+5. Explanations of which inputs drive the forecast (7)
+
+BUGS FOUND
+ATL-118  Confidence range not shown when the date axis is weekly   Fixed
+ATL-131  Forecast job times out on datasets over 5 million rows     Fixed
+ATL-140  Time zone shift moves forecasts by one day for Toronto users  Fixed
+ATL-152  Forecast chart legend overlaps in dark mode                Open (P4)
+ATL-157  Re-running a forecast creates a duplicate series           Open (P3)
+
+WHAT CUSTOMERS SAID
+"The first tool we've tried that our finance team trusts without exporting to a spreadsheet."
+  - Head of FP&A, retail customer
+
+"Accuracy is good for our steady lines, but anything with promotions still needs a human."
+  - Demand planning manager, consumer goods customer
+
+"We need this on the dashboards the board already sees, not in a separate tab."
+  - VP Operations, SaaS customer
+
+"Setup took ten minutes. Explaining the confidence bands to execs took longer."
+  - Analytics lead, healthcare customer
+
+NEXT STEPS
+- Seasonality controls and export to Pulse are in scope for launch.
+- Forecast-based Beacon alerts planned for the first release after launch.
+- Close ATL-152 and ATL-157 before the beta feature freeze.

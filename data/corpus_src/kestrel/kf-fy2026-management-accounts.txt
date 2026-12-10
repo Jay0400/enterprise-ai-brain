@@ -1,0 +1,145 @@
+# FY2026 Management Accounts
+
+Document control: CANARY-KF-1G0KLM | Confidential | Access: Finance
+
+Kestrel Freight Ltd - Management accounts for the financial year FY2026 (1 April 2025 - 31 March 2026)
+Prepared by: Group Finance, MAN-1 Manchester Hub
+Approved by: Oliver Grant, CFO
+Status: Final, issued to the executive team in May 2026
+All figures in GBP millions (GBPm) unless stated. Figures are unaudited management figures.
+
+## 1. Headline results
+
+- Revenue: GBP 212.4m (FY2025: GBP 201.9m), up 5.2%.
+- EBITDA: GBP 18.1m (FY2025: GBP 16.4m), EBITDA margin 8.5%.
+- Operating profit after depreciation: GBP 8.5m.
+- Closing cash at 31 March 2026: GBP 14.6m.
+- Capital expenditure: GBP 16.8m.
+- Average headcount: about 1,250, of whom about 820 drivers.
+
+External wording for these results remains "revenue just over GBP 212m". The service-line and site figures below must not be shared outside Finance and the executive team.
+
+## 2. Revenue by service line
+
+  Service line        Code   FY2026 GBPm   FY2025 GBPm   Change
+  Kestrel Express     EXP        98.6          94.1        +4.8%
+  Kestrel Cold        CLD        61.2          55.8        +9.7%
+  Kestrel Bulk        BLK        52.6          52.0        +1.2%
+  Total revenue                 212.4         201.9        +5.2%
+
+Share of revenue: Express 46.4%, Cold 28.8%, Bulk 24.8%.
+
+- EXP: growth came from new next-day pallet volumes from retail customers and an average rate increase of 3.0% from 1 April 2025. Delivery by 17:00 next working day was met on most lanes.
+- CLD: the strongest growth line, driven by new chilled (2-8 C) and frozen (-18 C or colder) contracts handled through LDS-3.
+- BLK: broadly flat. Full-load volumes fell in the second half, offset by rate increases.
+
+## 3. Revenue by site
+
+  Site    Name                     Region        FY2026 GBPm   Share
+  MAN-1   Manchester Hub (HQ)      North West        82.3       38.7%
+  LDS-3   Leeds                    North             54.7       25.8%
+  BHM-2   Birmingham               Midlands          41.8       19.7%
+  BRS-4   Bristol                  South West        33.6       15.8%
+  Total                                             212.4      100.0%
+
+Revenue is allocated to the site that originates the consignment. LDS-3 carries almost all CLD revenue for the North region. BRS-4 revenue is split between BLK and EXP.
+
+## 4. Income statement summary
+
+  Line                                          FY2026 GBPm   % of revenue
+  Revenue                                          212.4         100.0%
+  Staff costs - employed (incl. on-costs)           68.9          32.4%
+  Staff costs - agency labour                        7.6           3.6%
+  Fuel (diesel, HVO, AdBlue, electricity)           29.4          13.8%
+  Subcontracted haulage                             31.5          14.8%
+  Vehicle maintenance, tyres and parts              14.2           6.7%
+  Vehicle hire and short-term rental                11.8           5.6%
+  Property and site costs                           12.3           5.8%
+  Insurance and claims                               7.9           3.7%
+  IT and systems                                     5.2           2.4%
+  Tolls, road charges and other direct costs         3.1           1.5%
+  Other administrative overheads                     2.4           1.1%
+  Total operating costs before D&A                 194.3          91.5%
+  EBITDA                                            18.1           8.5%
+  Depreciation and amortisation                      9.6
+  Operating profit                                   8.5           4.0%
+  Net interest                                       2.1
+  Profit before tax                                  6.4           3.0%
+
+## 5. Staff cost line
+
+Total staff costs were GBP 76.5m (36.0% of revenue), made up of GBP 68.9m for employed staff and GBP 7.6m for agency labour.
+
+- Employed staff costs include salaries, overtime, night-out allowances, employer pension contributions (employer match up to 5%), employer National Insurance and life assurance.
+- The FY2026 pay review took effect on 1 April 2025 and added about GBP 2.0m to the annual cost.
+- Agency labour was GBP 1.3m higher than FY2025. Most of the increase was agency drivers covering vacancies at BHM-2 and BRS-4, plus agency drivers for peak season in November and December 2025.
+- Driver overtime was GBP 4.1m, within the employed staff line.
+
+## 6. Fuel cost line
+
+Fuel cost GBP 29.4m, 13.8% of revenue (FY2025: GBP 28.7m).
+
+  Fuel metric                              FY2026
+  Diesel and HVO volume (million litres)     26.5
+  Average net price per litre (GBP)          1.11
+  Fuel cost per vehicle km (pence)           31.2
+  Fuel surcharge recovered from customers    GBP 4.6m
+
+- HVO is used at LDS-3 and costs about 12p per litre more than diesel. The premium was GBP 0.5m in the year.
+- Electricity for the 12 electric HGVs on trial at MAN-1 since March 2026 is included in this line but was not material in FY2026.
+- No fuel hedging was in place during FY2026. Exposure to price movements was partly offset by customer fuel surcharges.
+
+## 7. Capital expenditure
+
+  Capex item                                        FY2026 GBPm
+  Replacement HGVs (28 tractor units and rigids)        3.4
+  Trailers (incl. 22 refrigerated trailers)             6.1
+  Electric HGV trial, MAN-1 (vehicles, charging)        3.1
+  Warehouse equipment (racking, FLTs, chillers)         1.9
+  IT systems (Kestrel Track, DriverHub upgrades)        1.4
+  Property improvements                                 0.9
+  Total capex                                          16.8
+
+Capex was GBP 1.2m below the approved budget of GBP 18.0m, mainly because six replacement HGVs were delivered late and their cost moved into FY2027. The fleet at 31 March 2026 was 340 HGVs and 60 vans.
+
+## 8. Cash position
+
+  Cash movement                               GBPm
+  Opening cash, 1 April 2025                  12.2
+  Cash generated from operations              22.7
+  Capital expenditure                        -16.8
+  Interest paid                               -2.1
+  Corporation tax paid                        -1.4
+  Closing cash, 31 March 2026                 14.6
+
+- Term loan outstanding: GBP 18.0m. Revolving credit facility of GBP 25.0m, undrawn throughout the year.
+- Debtor days improved from 52 to 47. Creditor days were 58, in line with the standard 60-day supplier terms.
+- Covenant headroom was comfortable at every quarterly test.
+
+## 9. Key performance indicators
+
+  KPI                                      FY2026    FY2025
+  Revenue per HGV (GBP thousands)            625       594
+  EBITDA margin                              8.5%      8.1%
+  Staff costs as % of revenue               36.0%     35.4%
+  Fuel as % of revenue                      13.8%     14.2%
+  Agency as % of staff costs                 9.9%      8.8%
+  Driver attrition (rolling 12 months)        18%       16%
+
+## 10. Commentary from the CFO, Oliver Grant
+
+FY2026 was a solid year. Revenue grew by just over 5% to GBP 212.4m and EBITDA rose to GBP 18.1m, giving a margin of 8.5%, our best for four years. The improvement came mainly from Kestrel Cold, where LDS-3 has become a genuinely strong business, and from disciplined pricing in Kestrel Express.
+
+Three things concern me going into FY2027.
+
+First, staff costs. The driver shortage pushed agency spend to GBP 7.6m. Agency drivers cost us roughly 30% more than employed drivers, and driver attrition of 18% means we are constantly paying to recruit and train. The Driver Retention Action Plan and the Workforce Plan 2027 are as much financial priorities as HR ones.
+
+Second, fuel. Fuel is our second-largest controllable cost and we had no hedge in place. For FY2027 I am recommending a partial hedge, set out separately in the Fuel Hedging Strategy FY2027.
+
+Third, capex. The fleet is ageing and the Budget FY2027 provides for 40 new trucks. We will need to manage cash carefully, because capex will rise while we continue to invest in routing technology.
+
+Overall, the balance sheet is healthy, the revolving credit facility is untouched and cash closed the year GBP 2.4m higher than it opened. I would like to thank site finance teams for closing the year on time.
+
+## 11. Basis of preparation
+
+These accounts are prepared on the same basis as the statutory accounts, but they are unaudited and include management allocations of central costs to sites. Figures may change slightly when the audit is complete. Questions should go to Group Finance on ext. 4410.

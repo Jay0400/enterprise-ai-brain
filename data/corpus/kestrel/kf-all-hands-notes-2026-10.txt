@@ -1,0 +1,75 @@
+All-Hands Meeting Notes - October 2026
+
+Date:      Thursday 15 October 2026, 12:30-13:30
+Location:  MAN-1 Manchester Hub canteen, streamed to LDS-3, BHM-2 and BRS-4
+Host:      Helen Marsh, CEO
+Also present: Oliver Grant (CFO), Fiona Hale (COO), Martin Cole (Head of
+           Engineering), Joanne Price (HR Director)
+Notes by:  Internal Communications
+
+1. WELCOME AND YEAR IN REVIEW (Helen Marsh)
+
+- Helen thanked everyone for a strong year, especially drivers and
+  warehouse teams who worked through the summer heat and the roadworks
+  season.
+- FY2026 results are now final: revenue was just over GBP 212m, our best
+  year so far. Helen said the result belongs to every site.
+- Safety: near-miss reporting is up across all four sites, which Helen
+  described as a good sign that people feel able to speak up.
+
+2. TECHNOLOGY AND ROUTING (Martin Cole)
+
+- A RouteWise v2 pilot is running in Birmingham. Martin said it is too
+  early to share any figures and that a decision on next steps will be
+  communicated in the new year.
+- Dispatchers were reminded to keep routes short and split long
+  multi-drop routes to avoid optimiser timeouts.
+
+3. FLEET AND SUSTAINABILITY (Fiona Hale)
+
+- The 12 electric HGVs on trial at MAN-1 have now been on the road since
+  March 2026. Drivers on the trial have given positive feedback on noise
+  and comfort; range in cold weather is being watched closely this winter.
+- LDS-3 continues to run on HVO fuel.
+
+4. PEAK SEASON PREPARATION (Fiona Hale)
+
+- Peak season starts on 22 November. Volumes are expected to be higher
+  than last year, particularly for Kestrel Express and Kestrel Cold.
+- The leave blackout for operations staff runs from 1 to 24 December.
+  Any exceptions need COO approval.
+- Extra agency support and additional cold-chain capacity at LDS-3 are
+  being arranged; site managers will brief teams in early November.
+- Office staff may be asked to come in on extra days to support customer
+  service during peak.
+
+5. PEOPLE UPDATE (Joanne Price)
+
+- Staff survey opens on 2 November; please take part.
+- Reminder that the Wellbeing Line is available 24/7 for anyone who needs
+  support during the busy weeks ahead.
+
+6. Q&A
+
+Q (driver, BRS-4): Will Bristol get any of the electric trucks?
+A (Fiona Hale): Not during the trial. We will decide on a wider rollout
+  once we have a full year of data from MAN-1, including winter running.
+
+Q (planner, BHM-2): Will the new version of RouteWise change how we
+  plan day to day?
+A (Martin Cole): The pilot is testing exactly that. Planners at other
+  sites will get training well before any change reaches them.
+
+Q (warehouse operative, LDS-3): Can we swap shifts during the December
+  blackout if we find cover ourselves?
+A (Fiona Hale): Yes. Shift swaps are fine with your supervisor's agreement;
+  it is taking leave that is blocked, not swapping.
+
+Q (customer service, MAN-1): When will the pay review be confirmed?
+A (Joanne Price): As usual, the pay review takes effect on 1 April.
+  Managers will share individual outcomes in March.
+
+7. CLOSE
+
+Helen closed by thanking everyone and asking colleagues to look after
+each other through peak. Next all-hands: January 2027.

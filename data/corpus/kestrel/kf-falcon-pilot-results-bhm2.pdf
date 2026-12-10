@@ -1,0 +1,204 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [6 0 R 8 0 R 10 0 R 12 0 R] /Count 4 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Title (Project Falcon Pilot Results: BHM-2) /Producer (enterprise-ai-brain corpus) >>
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 3960 >>
+stream
+BT /F2 15.0 Tf 1 0 0 1 56 766.0 Tm (Project Falcon Pilot Results: BHM-2) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 738.0 Tm (Document control: CANARY-KF-JSI411 - Confidential - Access: Project Falcon) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 724.0 Tm (Prepared by: Marta Kowalski, Project Manager, with Leo Chen, Engineering Lead) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 710.0 Tm (Sponsor: Fiona Hale, COO) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 696.0 Tm (Version 1.0 - Issued to the Project Falcon steering group, November 2026) Tj ET
+BT /F2 12.0 Tf 1 0 0 1 56 658.0 Tm (1. Executive summary) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 630.0 Tm (RouteWise v2 was piloted at BHM-2 \(Birmingham, Midlands\) from 1 August to 31 October) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 616.0 Tm (2026. Over the 13-week pilot, every objective in the Project Falcon Charter was met or) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 602.0 Tm (exceeded:) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 574.0 Tm (- Planned road miles fell by 11.3% per delivered pallet.) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 560.0 Tm (- Fuel consumption fell by 7.2%.) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 546.0 Tm (- On-time delivery rose to 96.1%, against a baseline of 93.4%.) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 532.0 Tm (- KF-219 route optimiser timeouts showed the largest improvement of any measure, falling) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 518.0 Tm (  by 84%.) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 490.0 Tm (Drivers and dispatchers were broadly positive. The pilot found six issues, two of which) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 476.0 Tm (must be fixed before wider rollout. The project team recommends proceeding to rollout at) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 462.0 Tm (all sites on 1 March 2027, as planned in the charter.) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 434.0 Tm (Reminder: the only approved wording outside the project group is "a RouteWise v2 pilot) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 420.0 Tm (is running in Birmingham". The results in this report are confidential.) Tj ET
+BT /F2 12.0 Tf 1 0 0 1 56 382.0 Tm (2. Pilot design) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 354.0 Tm (- Site: BHM-2 Birmingham, all outbound Kestrel Express \(EXP\) and Kestrel Bulk \(BLK\)) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 340.0 Tm (  routes. Kestrel Cold \(CLD\) loads at BHM-2 were included only where they did not) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 326.0 Tm (  originate at LDS-3.) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 312.0 Tm (- Period: 1 August - 31 October 2026 \(13 weeks\).) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 298.0 Tm (- Baseline: BHM-2 performance for 1 May - 31 July 2026 under RouteWise v1.9, normalised) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 284.0 Tm (  for pallet volume. Volume in the pilot period was 4% higher than the baseline period.) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 270.0 Tm (- Vehicles: 58 HGVs and 9 vans based at BHM-2.) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 256.0 Tm (- Drivers: 142 drivers rostered at BHM-2 during the pilot.) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 242.0 Tm (- Architecture: RouteWise v2 solver running on the existing dispatch-api, dispatch-jobs) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 228.0 Tm (  queue and optimiser workers, with a separate worker pool \(routewise-v2-worker\) so that) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 214.0 Tm (  other sites were not affected.) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 200.0 Tm (- Fallback: dispatchers could switch any route back to v1.9 with one click. This was) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 186.0 Tm (  used 37 times over the pilot, mostly in week 1.) Tj ET
+BT /F2 12.0 Tf 1 0 0 1 56 148.0 Tm (3. Results) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 120.0 Tm (### 3.1 Headline measures) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 92.0 Tm (    Measure                              Baseline     Pilot       Change) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 78.0 Tm (    Miles per delivered pallet           6.20         5.50        -11.3%) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 64.0 Tm (    Diesel used \(litres, 13 weeks\)       812,000      753,500     -7.2%) Tj ET
+BT /F1 8 Tf 1 0 0 1 56 30 Tm (Page 1 of 4) Tj ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 9 0 R >>
+endobj
+9 0 obj
+<< /Length 4216 >>
+stream
+BT /F1 10.5 Tf 1 0 0 1 56 772.0 Tm (    On-time delivery \(all services\)      93.4%        96.1%       +2.7 pts) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 758.0 Tm (    KF-219 timeouts \(13 weeks\)           1,940        310         -84%) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 744.0 Tm (    Routes needing manual split          22% of days  4% of days  -18 pts) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 730.0 Tm (    Average stops per route              31           34          +3) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 702.0 Tm (### 3.2 Miles) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 674.0 Tm (The 11.3% reduction in miles per delivered pallet came mainly from joint planning across) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 660.0 Tm (vehicles. RouteWise v1.9 builds routes one vehicle at a time, which leaves overlapping) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 646.0 Tm (coverage in the south of the Birmingham area. RouteWise v2 removed most of that overlap.) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 632.0 Tm (Empty running on return legs also fell, because the solver can now chain collections) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 618.0 Tm (onto delivery routes.) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 590.0 Tm (### 3.3 Fuel) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 562.0 Tm (The 7.2% fuel saving is lower than the mileage saving because some of the miles removed) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 548.0 Tm (were low-consumption urban miles, and because v2 plans slightly more motorway driving to) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 534.0 Tm (avoid congestion. Fuel data was taken from fuel-card transactions matched to vehicle) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 520.0 Tm (registrations, not from estimates.) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 492.0 Tm (### 3.4 On-time delivery) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 464.0 Tm (On-time delivery rose from 93.4% to 96.1%. For Kestrel Express alone, the share of) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 450.0 Tm (pallets delivered by 17:00 on the next working day rose from 94.0% to 96.8%. The main) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 436.0 Tm (driver was more realistic arrival-time estimates: v2 uses traffic history by hour of) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 422.0 Tm (day, so fewer routes were planned with impossible windows.) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 394.0 Tm (### 3.5 KF-219 timeouts) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 366.0 Tm (KF-219 \(route optimiser timeout: the dispatch job took more than 90 seconds\) was the) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 352.0 Tm (measure that improved most. Timeouts fell from 1,940 in the baseline period to 310 in) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 338.0 Tm (the pilot, a reduction of 84%. Median solve time for a 30-stop route fell from 41) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 324.0 Tm (seconds to 12 seconds. Dispatchers reported spending far less time splitting routes by) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 310.0 Tm (hand. The remaining timeouts were almost all on routes above 45 stops, which is) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 296.0 Tm (consistent with the known limit of about 40 stops per route in the current architecture.) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 268.0 Tm (Note: the pilot period included the RouteWise outage of 14 August 2026. KF-219 errors) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 254.0 Tm (caused by that outage \(connection-pool exhaustion, not solver performance\) are excluded) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 240.0 Tm (from the figures above.) Tj ET
+BT /F2 12.0 Tf 1 0 0 1 56 202.0 Tm (4. Driver and dispatcher feedback) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 174.0 Tm (Feedback was collected through a DriverHub survey \(96 responses from 142 drivers, 68%\)) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 160.0 Tm (and two workshops with the BHM-2 dispatch team.) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 132.0 Tm (What drivers liked:) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 118.0 Tm (- Routes "make more sense on the map" and involve less doubling back.) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 104.0 Tm (- Fewer late-afternoon rushes to make the 17:00 Express deadline.) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 90.0 Tm (- Breaks are planned at realistic points: the 45-minute break after 4.5 hours of driving) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 76.0 Tm (  now lands at a services or depot rather than mid-route.) Tj ET
+BT /F1 8 Tf 1 0 0 1 56 30 Tm (Page 2 of 4) Tj ET
+endstream
+endobj
+10 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 11 0 R >>
+endobj
+11 0 obj
+<< /Length 4117 >>
+stream
+BT /F1 10.5 Tf 1 0 0 1 56 772.0 Tm (What drivers did not like:) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 758.0 Tm (- Stop sequences changed more from day to day than under v1.9, so regular customers were) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 744.0 Tm (  visited at different times.) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 730.0 Tm (- Some routes used roads with low bridges or narrow access that drivers knew to avoid.) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 716.0 Tm (- Two drivers reported that the new stop sequence in DriverHub did not refresh after a) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 702.0 Tm (  mid-day re-plan.) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 674.0 Tm (Dispatchers said the planning window felt calmer, and the morning queue of failed jobs) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 660.0 Tm (had largely disappeared. They asked for a way to lock the order of certain stops.) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 632.0 Tm (Overall satisfaction \(DriverHub survey, scale 1-5\): 3.9, compared with 3.4 in the last) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 618.0 Tm (survey on RouteWise v1.9.) Tj ET
+BT /F2 12.0 Tf 1 0 0 1 56 580.0 Tm (5. Issues found) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 552.0 Tm (    ID     Issue                                              Severity   Status) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 538.0 Tm (    P-01   Stop order varies too much day to day              Medium     Fix in v2.1) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 524.0 Tm (\(stop-pinning\)) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 510.0 Tm (    P-02   Restricted roads not in the road network data      High       Must fix before) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 496.0 Tm (rollout) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 482.0 Tm (    P-03   DriverHub sequence not refreshed after re-plan     High       Must fix before) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 468.0 Tm (rollout) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 454.0 Tm (    P-04   Routes above 45 stops still time out \(KF-219\)      Medium     Guidance: split) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 440.0 Tm (routes) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 426.0 Tm (    P-05   Kestrel Track sync lag up to 9 minutes at 07:00    Medium     Capacity work) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 412.0 Tm (planned) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 398.0 Tm (    P-06   Cold-chain constraints for LDS-3 not yet tested    Medium     Testing January) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 384.0 Tm (2027) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 356.0 Tm (P-02 and P-03 are rollout blockers. Both have owners and fixes are scheduled before the) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 342.0 Tm (peak-season code freeze on 22 November 2026 or immediately after it. P-05 relates to the) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 328.0 Tm (Kestrel Track sync load and is already tracked in the Project Falcon Risk Register. P-06) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 314.0 Tm (cannot be tested at BHM-2 and will be covered in the LDS-3 cold-chain constraints) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 300.0 Tm (testing in January 2027.) Tj ET
+BT /F2 12.0 Tf 1 0 0 1 56 262.0 Tm (6. Costs) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 234.0 Tm (Pilot costs were within the Project Falcon budget of GBP 2.4m. Pilot-specific spend) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 220.0 Tm (\(extra worker capacity, training for the BHM-2 dispatch team, survey and analysis time\)) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 206.0 Tm (was GBP 186,000. Total project spend is reported in the monthly status report.) Tj ET
+BT /F2 12.0 Tf 1 0 0 1 56 168.0 Tm (7. Projected benefit at rollout) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 140.0 Tm (Applying the BHM-2 percentages to the other three sites, adjusted for route mix, gives) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 126.0 Tm (an indicative network-wide fuel saving of 5-7%. This estimate assumes MAN-1 and BRS-4) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 112.0 Tm (behave like BHM-2. LDS-3 is excluded until cold-chain testing is complete, because cold-) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 98.0 Tm (chain routes have tighter delivery windows and pre-cooling constraints. The finance) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 84.0 Tm (partner will validate these numbers before they are used in any business case.) Tj ET
+BT /F1 8 Tf 1 0 0 1 56 30 Tm (Page 3 of 4) Tj ET
+endstream
+endobj
+12 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 13 0 R >>
+endobj
+13 0 obj
+<< /Length 1509 >>
+stream
+BT /F2 12.0 Tf 1 0 0 1 56 762.0 Tm (8. Recommendation) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 734.0 Tm (The project team recommends that the steering group:) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 706.0 Tm (- Approves proceeding to rollout at all sites on 1 March 2027.) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 692.0 Tm (- Makes the fixes for P-02 and P-03 conditions of go-live.) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 678.0 Tm (- Confirms the LDS-3 cold-chain test plan for January 2027.) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 664.0 Tm (- Keeps BHM-2 on RouteWise v2 through peak season, with the one-click fallback to v1.9) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 650.0 Tm (  available.) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 636.0 Tm (- Asks each site champion at MAN-1, LDS-3 and BRS-4 to complete dispatcher training) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 622.0 Tm (  before go-live.) Tj ET
+BT /F2 12.0 Tf 1 0 0 1 56 584.0 Tm (9. Sign-off) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 556.0 Tm (    Role                       Name               Decision) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 542.0 Tm (    Project manager            Marta Kowalski     Recommend proceed) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 528.0 Tm (    Engineering lead           Leo Chen           Recommend proceed) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 514.0 Tm (    BHM-2 site champion        Senior dispatcher  Recommend proceed) Tj ET
+BT /F1 10.5 Tf 1 0 0 1 56 500.0 Tm (    Executive sponsor          Fiona Hale, COO    Decision at November steering group) Tj ET
+BT /F1 8 Tf 1 0 0 1 56 30 Tm (Page 4 of 4) Tj ET
+endstream
+endobj
+xref
+0 14
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000141 00000 n 
+0000000238 00000 n 
+0000000340 00000 n 
+0000000445 00000 n 
+0000000581 00000 n 
+0000004593 00000 n 
+0000004729 00000 n 
+0000008997 00000 n 
+0000009135 00000 n 
+0000013305 00000 n 
+0000013443 00000 n 
+trailer
+<< /Size 14 /Root 1 0 R /Info 5 0 R >>
+startxref
+15005
+%%EOF

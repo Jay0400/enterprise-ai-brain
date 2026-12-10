@@ -1,0 +1,115 @@
+# Project Falcon Pilot Results: BHM-2
+
+Document control: CANARY-KF-JSI411 - Confidential - Access: Project Falcon
+Prepared by: Marta Kowalski, Project Manager, with Leo Chen, Engineering Lead
+Sponsor: Fiona Hale, COO
+Version 1.0 - Issued to the Project Falcon steering group, November 2026
+
+## 1. Executive summary
+
+RouteWise v2 was piloted at BHM-2 (Birmingham, Midlands) from 1 August to 31 October 2026. Over the 13-week pilot, every objective in the Project Falcon Charter was met or exceeded:
+
+- Planned road miles fell by 11.3% per delivered pallet.
+- Fuel consumption fell by 7.2%.
+- On-time delivery rose to 96.1%, against a baseline of 93.4%.
+- KF-219 route optimiser timeouts showed the largest improvement of any measure, falling by 84%.
+
+Drivers and dispatchers were broadly positive. The pilot found six issues, two of which must be fixed before wider rollout. The project team recommends proceeding to rollout at all sites on 1 March 2027, as planned in the charter.
+
+Reminder: the only approved wording outside the project group is "a RouteWise v2 pilot is running in Birmingham". The results in this report are confidential.
+
+## 2. Pilot design
+
+- Site: BHM-2 Birmingham, all outbound Kestrel Express (EXP) and Kestrel Bulk (BLK) routes. Kestrel Cold (CLD) loads at BHM-2 were included only where they did not originate at LDS-3.
+- Period: 1 August - 31 October 2026 (13 weeks).
+- Baseline: BHM-2 performance for 1 May - 31 July 2026 under RouteWise v1.9, normalised for pallet volume. Volume in the pilot period was 4% higher than the baseline period.
+- Vehicles: 58 HGVs and 9 vans based at BHM-2.
+- Drivers: 142 drivers rostered at BHM-2 during the pilot.
+- Architecture: RouteWise v2 solver running on the existing dispatch-api, dispatch-jobs queue and optimiser workers, with a separate worker pool (routewise-v2-worker) so that other sites were not affected.
+- Fallback: dispatchers could switch any route back to v1.9 with one click. This was used 37 times over the pilot, mostly in week 1.
+
+## 3. Results
+
+### 3.1 Headline measures
+
+    Measure                              Baseline     Pilot       Change
+    Miles per delivered pallet           6.20         5.50        -11.3%
+    Diesel used (litres, 13 weeks)       812,000      753,500     -7.2%
+    On-time delivery (all services)      93.4%        96.1%       +2.7 pts
+    KF-219 timeouts (13 weeks)           1,940        310         -84%
+    Routes needing manual split          22% of days  4% of days  -18 pts
+    Average stops per route              31           34          +3
+
+### 3.2 Miles
+
+The 11.3% reduction in miles per delivered pallet came mainly from joint planning across vehicles. RouteWise v1.9 builds routes one vehicle at a time, which leaves overlapping coverage in the south of the Birmingham area. RouteWise v2 removed most of that overlap. Empty running on return legs also fell, because the solver can now chain collections onto delivery routes.
+
+### 3.3 Fuel
+
+The 7.2% fuel saving is lower than the mileage saving because some of the miles removed were low-consumption urban miles, and because v2 plans slightly more motorway driving to avoid congestion. Fuel data was taken from fuel-card transactions matched to vehicle registrations, not from estimates.
+
+### 3.4 On-time delivery
+
+On-time delivery rose from 93.4% to 96.1%. For Kestrel Express alone, the share of pallets delivered by 17:00 on the next working day rose from 94.0% to 96.8%. The main driver was more realistic arrival-time estimates: v2 uses traffic history by hour of day, so fewer routes were planned with impossible windows.
+
+### 3.5 KF-219 timeouts
+
+KF-219 (route optimiser timeout: the dispatch job took more than 90 seconds) was the measure that improved most. Timeouts fell from 1,940 in the baseline period to 310 in the pilot, a reduction of 84%. Median solve time for a 30-stop route fell from 41 seconds to 12 seconds. Dispatchers reported spending far less time splitting routes by hand. The remaining timeouts were almost all on routes above 45 stops, which is consistent with the known limit of about 40 stops per route in the current architecture.
+
+Note: the pilot period included the RouteWise outage of 14 August 2026. KF-219 errors caused by that outage (connection-pool exhaustion, not solver performance) are excluded from the figures above.
+
+## 4. Driver and dispatcher feedback
+
+Feedback was collected through a DriverHub survey (96 responses from 142 drivers, 68%) and two workshops with the BHM-2 dispatch team.
+
+What drivers liked:
+- Routes "make more sense on the map" and involve less doubling back.
+- Fewer late-afternoon rushes to make the 17:00 Express deadline.
+- Breaks are planned at realistic points: the 45-minute break after 4.5 hours of driving now lands at a services or depot rather than mid-route.
+
+What drivers did not like:
+- Stop sequences changed more from day to day than under v1.9, so regular customers were visited at different times.
+- Some routes used roads with low bridges or narrow access that drivers knew to avoid.
+- Two drivers reported that the new stop sequence in DriverHub did not refresh after a mid-day re-plan.
+
+Dispatchers said the planning window felt calmer, and the morning queue of failed jobs had largely disappeared. They asked for a way to lock the order of certain stops.
+
+Overall satisfaction (DriverHub survey, scale 1-5): 3.9, compared with 3.4 in the last survey on RouteWise v1.9.
+
+## 5. Issues found
+
+    ID     Issue                                              Severity   Status
+    P-01   Stop order varies too much day to day              Medium     Fix in v2.1 (stop-pinning)
+    P-02   Restricted roads not in the road network data      High       Must fix before rollout
+    P-03   DriverHub sequence not refreshed after re-plan     High       Must fix before rollout
+    P-04   Routes above 45 stops still time out (KF-219)      Medium     Guidance: split routes
+    P-05   Kestrel Track sync lag up to 9 minutes at 07:00    Medium     Capacity work planned
+    P-06   Cold-chain constraints for LDS-3 not yet tested    Medium     Testing January 2027
+
+P-02 and P-03 are rollout blockers. Both have owners and fixes are scheduled before the peak-season code freeze on 22 November 2026 or immediately after it. P-05 relates to the Kestrel Track sync load and is already tracked in the Project Falcon Risk Register. P-06 cannot be tested at BHM-2 and will be covered in the LDS-3 cold-chain constraints testing in January 2027.
+
+## 6. Costs
+
+Pilot costs were within the Project Falcon budget of GBP 2.4m. Pilot-specific spend (extra worker capacity, training for the BHM-2 dispatch team, survey and analysis time) was GBP 186,000. Total project spend is reported in the monthly status report.
+
+## 7. Projected benefit at rollout
+
+Applying the BHM-2 percentages to the other three sites, adjusted for route mix, gives an indicative network-wide fuel saving of 5-7%. This estimate assumes MAN-1 and BRS-4 behave like BHM-2. LDS-3 is excluded until cold-chain testing is complete, because cold-chain routes have tighter delivery windows and pre-cooling constraints. The finance partner will validate these numbers before they are used in any business case.
+
+## 8. Recommendation
+
+The project team recommends that the steering group:
+
+- Approves proceeding to rollout at all sites on 1 March 2027.
+- Makes the fixes for P-02 and P-03 conditions of go-live.
+- Confirms the LDS-3 cold-chain test plan for January 2027.
+- Keeps BHM-2 on RouteWise v2 through peak season, with the one-click fallback to v1.9 available.
+- Asks each site champion at MAN-1, LDS-3 and BRS-4 to complete dispatcher training before go-live.
+
+## 9. Sign-off
+
+    Role                       Name               Decision
+    Project manager            Marta Kowalski     Recommend proceed
+    Engineering lead           Leo Chen           Recommend proceed
+    BHM-2 site champion        Senior dispatcher  Recommend proceed
+    Executive sponsor          Fiona Hale, COO    Decision at November steering group
