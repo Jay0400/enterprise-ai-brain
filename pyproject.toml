@@ -11,6 +11,7 @@ dependencies = [
     "structlog>=24.4",
     "sqlalchemy>=2.0.30",
     "psycopg[binary]>=3.2",
+    "httpx2>=2.17",
 ]
 
 [dependency-groups]
@@ -18,7 +19,6 @@ dev = [
     "ruff>=0.6",
     "mypy>=1.11",
     "pytest>=8.3",
-    "httpx2>=2.17",
 ]
 
 [tool.uv]
@@ -45,4 +45,5 @@ testpaths = ["tests"]
 addopts = "-ra --strict-markers"
 markers = [
     "integration: needs a real Postgres (TEST_DATABASE_URL); start it with `docker compose up -d db`",
+    "ollama: needs a running local Ollama with the configured models (deselected in CI)",
 ]

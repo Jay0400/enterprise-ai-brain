@@ -55,7 +55,7 @@ uv run ruff format --check . && uv run ruff check . && uv run mypy app && uv run
   - CI passes.
 - **Tests:** settings validation; error-shape handler; health endpoint (DB up and DB down).
 
-### - [ ] T01: Local model spike (choose models, verify facts)
+### - [x] T01: Local model spike (choose models, verify facts)
 
 - **Story:** As the developer, I know which local models are fast and reliable enough on this laptop.
 - **Scope:**

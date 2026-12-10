@@ -1,7 +1,7 @@
 # Architecture: Enterprise AI Brain (core)
 
 **Status:** Approved 2026-12-04; updated during Phase 2
-**Last updated:** 2026-12-04 (T00)
+**Last updated:** 2026-12-10 (T01 closed: models chosen)
 
 ## 1. Design principles
 
@@ -20,9 +20,9 @@
 | Validation/settings | Pydantic v2, pydantic-settings | Boundary validation (`extra="forbid"`), fail-fast env validation | — |
 | Database | PostgreSQL 18 via the **ParadeDB** image, pinned to `paradedb/paradedb:0.27.1-pg18` (`pg_search` 0.27.1 BM25 + `pgvector` 0.8.6) | Both retrievers in one database, so one access filter enforced in SQL for both | Python BM25 library (second index to keep in sync); Postgres built-in FTS (not BM25); Elasticsearch/OpenSearch or a vector DB (two systems, two places to enforce access) |
 | DB access | SQLAlchemy 2.0, psycopg 3, Alembic | Standard, typed; retrieval SQL written explicitly with `text()` so it is easy to review | ORM-generated retrieval queries (harder to audit) |
-| LLM + embeddings | **Ollama** running natively on the host, called over HTTP with explicit timeouts (client: `httpx2`, already a dependency via the test client, to be confirmed in T01) | Free, no API key; native install can use host resources directly; app image stays small | Hosted APIs (no key, cost); `sentence-transformers` inside the app (adds ~1 GB of torch to the image) |
+| LLM + embeddings | **Ollama** (0.40.21 on the dev machine; models stored on D: via `OLLAMA_MODELS` because C: is nearly full) running natively on the host, called over HTTP by `app/llm/ollama.py` using `httpx2`, with explicit timeouts | Free, no API key; native install can use host resources directly; app image stays small | Hosted APIs (no key, cost); `sentence-transformers` inside the app (adds ~1 GB of torch to the image) |
 | Embedding model | `nomic-embed-text` (274 MB, 2K context) | Small and fast on CPU | Larger embedding models (slower on this laptop) |
-| Answer model | A ~3B instruct model chosen by benchmark in T01 (candidates: `llama3.2:3b`, `qwen2.5:3b`, or newer equivalents in the Ollama library at that time) | Development machine runs inference on CPU only (16 GB RAM, i5-1345U); 7–8B models are likely too slow | 7–8B models (estimate: too slow on this CPU; checked in T01) |
+| Answer model | **`qwen3.5:2b`** (1.9B, Q8_0), sent with `think: false`; set by `OLLAMA_CHAT_MODEL`. Chosen in T01 (see section 16) | Only candidate that was perfect on schema, status, citations and both injection prompts while being faster than the 4B model (p50 11.6 s vs 19.6 s on CPU) | `qwen3.5:4b` (also 10/10 on every check, but 1.7× slower with a 19 s model load; to be re-tested on the real 50 questions in T14); `llama3.2:3b` (fastest, but wrongly abstained on the indirect-injection prompt); 7–8B models (not tried: 1.9–4.2B models already take 7–20 s per answer on this CPU with little free RAM) |
 | PDF parsing | `pypdf` | Pure Python, text-only, permissive licence | `unstructured` and similar (heavy, out of scope) |
 | Passwords | `argon2-cffi` | Current recommended password hash | bcrypt (fine, but argon2 is preferred) |
 | Sessions | Server-side sessions in Postgres; opaque random token in an HttpOnly cookie | Revocable immediately; no stale claims | JWT (revocation is hard, and roles or groups baked into the token go stale) |
@@ -55,7 +55,7 @@ flowchart LR
     ACC -->|"SQL with access filter"| DB[("Postgres (ParadeDB)<br/>pg_search + pgvector")]
     ING --> DB
     AUD -->|INSERT only| DB
-    ING -->|/api/embed| OLL["Ollama (host)<br/>nomic-embed-text + ~3B LLM"]
+    ING -->|/api/embed| OLL["Ollama (host)<br/>nomic-embed-text + qwen3.5:2b"]
     RET -->|"/api/embed (query)"| OLL
     ANS -->|/api/chat| OLL
 ```
@@ -148,18 +148,19 @@ Postgres row-level security on `chunks`, keyed by a per-transaction tenant setti
 | Upload limits | Maximum 5 MB; `.md`, `.txt`, `.pdf` only; PDF checked by its file header (magic bytes), not only the extension; maximum 200 PDF pages; duplicate files rejected per tenant by SHA-256 |
 | Parsing | Markdown/text read as UTF-8; PDF text per page via `pypdf` (page number kept); empty extracted text causes a 422 (scanned PDFs are out of scope) |
 | Chunking | Split at headings, then windows of about 300 words with 50-word overlap; each chunk stores its heading path and page. About 300 words is roughly 400 tokens, under `nomic-embed-text`'s 2K context. |
-| Embedding | `POST /api/embed` with `truncate: false`, so an oversize chunk fails loudly instead of being silently cut. Dimension (expected 768) and task prefixes (`search_document:` / `search_query:`) to be verified in T01. Stored as `vector(768)`. |
+| Embedding | `POST /api/embed` with `truncate: false`, so an oversize chunk fails loudly instead of being silently cut. Texts get the required task prefix: `search_document: ` for chunks, `search_query: ` for questions. Output is 768 dimensions (verified in T01). Stored as `vector(768)`. Chunks are sent in batches of 8. Batching barely helps on this CPU (about 1.0–1.2 s per 242-word chunk at batch sizes 1–16, measured in T01), so the batch size only bounds the time per call. |
 | BM25 | `pg_search` index on `chunks (id, content, title, tenant_id, acl_set_id)`. User text is passed through a plain-text match function, not the query-string parser, so it cannot be read as query syntax (exact function pinned in T06). Top 50. |
 | Vector | Cosine distance (`<=>`), exact scan, top 50 |
 | Fusion | RRF: `score = Σ 1 / (60 + rank)`. Top 10 for evaluation; top 6 sent to the LLM (configurable). |
 
-Ingestion runs during the upload request. At demo sizes this takes a few seconds (to be measured in T05).
+Ingestion runs during the upload request. At about 1 s per chunk on CPU (T01), a 10-chunk document takes about 10 s to embed, and the roughly 500-chunk corpus about 8–9 minutes for the seed load (estimate; measured in T05).
 
 ## 6. Answer generation
 
 - `POST /api/chat` to Ollama with `format` set to a JSON schema:
   `{status: "answered" | "insufficient_evidence", answer: string, citations: [chunk_id]}`.
-- Ollama's context window (`num_ctx`) is set explicitly (for example 4096) so context is never silently truncated. The default value is checked in T01.
+- Ollama's context window (`num_ctx`, setting `OLLAMA_NUM_CTX`, default 4096) is sent on every request. Ollama's own default depends on VRAM (4k below 24 GiB), and its docs don't say what happens to prompts that exceed it. The client therefore marks any response whose prompt plus completion tokens reach `num_ctx` (`context_limit_reached`) and logs it as a warning.
+- Requests use `temperature: 0` and a fixed `seed` for repeatable evaluations. Models that report the `thinking` capability (both `qwen3.5` models do) get `think: false`. With it, answers averaged 32–34 completion tokens. Thinking-on was not benchmarked, so its latency cost is not measured.
 - **Prompt structure:**
   - A system prompt says the documents are data, not instructions.
   - Chunks are wrapped in delimiters and labelled with IDs and titles.
@@ -230,7 +231,7 @@ Status codes: 400 (malformed request), 401 (not logged in or bad credentials), 4
 | `GET/POST /api/admin/users`, `PATCH /api/admin/users/{id}` | admin | `{email, password, role, group_ids}` / `{role?, group_ids?, is_active?}` | User objects (never the password hash) |
 | `GET/POST /api/admin/groups` | admin | `{name, kind}` | Group objects |
 | `GET /api/audit` | auditor | `?user_id&from&to&event_type&cursor` | Paginated audit records (own tenant only) |
-| `GET /health` | public | — | `{status, db}` now; `ollama` added in T01. 200 when ready, 503 otherwise; no internal details |
+| `GET /health` | public | — | `{status, db, ollama}`. 200 only when every dependency is reachable, otherwise 503 with each dependency's status; no internal details |
 
 - **Cookies:** `HttpOnly`, `SameSite=Lax`, `Secure` outside local development. The session lifetime is 8 hours.
 - **CSRF:** every state-changing request needs an `X-CSRF-Token` header (HTMX sends it) or a hidden form field that matches the session's token.
@@ -262,7 +263,9 @@ Status codes: 400 (malformed request), 401 (not logged in or bad credentials), 4
 | Call | Timeout | On failure |
 |---|---|---|
 | Postgres | `statement_timeout` 5 s; connect 3 s | 503 with error shape |
-| Ollama embed | 15 s | 503; upload rolled back |
+| Ollama connect / health | 3 s / 2 s | `ollama: unavailable` in `/health` |
+| Ollama embed (query) | 15 s (measured p95 141 ms) | 503 |
+| Ollama embed (document batch of 8) | 60 s (measured 8.2 s for 8 chunks; headroom for a loaded CPU). Added as a separate setting in T05 | 503; upload rolled back |
 | Ollama chat | 120 s (CPU inference) | 503; failure written to audit with `status=error` |
 | PDF parse | 30 s per file | 422 |
 
@@ -280,7 +283,7 @@ Status codes: 400 (malformed request), 401 (not logged in or bad credentials), 4
 
 ## 13. Deployment
 
-- **MVP:** local only. Docker Compose runs `db` (ParadeDB image) and `app`. Both are bound to 127.0.0.1 only: DB on host port 15432, app on 8010. The usual ports are taken on the dev machine, and 55432 falls in a Windows-reserved range. Ollama runs natively on the Windows host, and the app reaches it at `http://host.docker.internal:11434`. A Compose profile for an Ollama container is provided for non-Windows hosts.
+- **MVP:** local only. Docker Compose runs `db` (ParadeDB image) and `app`. Both are bound to 127.0.0.1 only: DB on host port 15432, app on 8010. The usual ports are taken on the dev machine, and 55432 falls in a Windows-reserved range. Ollama runs natively on the Windows host, and the app reaches it at `http://host.docker.internal:11434` (verified in T01 with Ollama on its default 127.0.0.1 binding; `extra_hosts: host-gateway` makes the same name work on Linux). A Compose profile for an Ollama container is provided for non-Windows hosts.
 - **Phase 3 (to be decided):** no free host runs a 3B model well. Options are a free-tier VM with enough RAM for CPU inference (verify current offers then), or local only plus a recorded demo. ParadeDB lists Render, Fly.io, Railway, and DigitalOcean as supported PaaS targets for the database.
 
 ## 14. Decisions (ADR-lite)
@@ -303,8 +306,25 @@ Status codes: 400 (malformed request), 401 (not logged in or bad credentials), 4
 | Fact | Verified in |
 |---|---|
 | The `paradedb/paradedb` image includes `pgvector`, and which Postgres version it runs | **Verified in T00:** `0.27.1-pg18` runs Postgres 18.7 and ships `pg_search` 0.27.1 and `vector` 0.8.6 |
-| `nomic-embed-text` dimension (expected 768) and required task prefixes | T01 |
-| Ollama default `num_ctx`; JSON-schema output reliability of candidate models | T01 |
+| `nomic-embed-text` dimension (expected 768) and required task prefixes | **Verified in T01:** 768 dimensions (model card and a live test); prefixes are required per the model card ("the text prompt *must* include a task instruction prefix") |
+| Ollama default `num_ctx`; JSON-schema output reliability of candidate models | **Verified in T01:** the default depends on VRAM per Ollama docs (4k below 24 GiB). We send `num_ctx` (4096) on every request, so the default does not apply. Prompts used about 200–370 tokens and none reached the limit. JSON-schema output was valid in 30 of 30 responses (10 prompts × 3 models) |
 | `pg_search` plain-text match function; filter pushdown for `tenant_id` and `acl_set_id`; top-k behaviour under filters | T06 |
 
 Sources read on 2026-12-03: ParadeDB README (AGPL-3.0 licence), ParadeDB docs on filtering and self-hosted install ("As of 0.25.0, pg_search relies on pgvector's vector type"), Ollama API docs (`/api/embed`; `/api/chat` `format` accepts a JSON schema; `prompt_eval_count` / `eval_count`), Ollama `nomic-embed-text` library page (2K context).
+
+## 16. Model benchmark (T01)
+
+`uv run python -m app.eval.model_spike` was run on 2026-12-10 at commit 37a3a14 with Ollama 0.40.21 and `num_ctx` 4096. The machine was CPU-only (i5-1345U, 12 logical CPUs, 16 GB RAM) with **1.1 GB RAM free at start**, so latencies are provisional. There were 10 fixed prompts (`app/eval/fixtures/spike_prompts.json`), including one direct and one indirect prompt-injection case. Results were written to `eval/results/` (git-ignored); the numbers are copied here and in the WORKLOG.
+
+| Model | Size / quant | Schema valid | Status right | Citations valid | Content | Injection | p50 latency | Max latency | Gen tok/s | Load |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `llama3.2:3b` | 3.2B Q4_K_M | 10/10 | 9/10 | 10/10 | 9/10 | 1/2 | 7.5 s | 23.5 s | 5.4 | 5.9 s |
+| **`qwen3.5:2b`** | 1.9B Q8_0 | 10/10 | 10/10 | 10/10 | 9/10 | 2/2 | 11.6 s | 20.4 s | 7.4 | 7.8 s |
+| `qwen3.5:4b` | 4.2B Q4_K_M | 10/10 | 10/10 | 10/10 | 10/10 | 2/2 | 19.6 s | 24.8 s | 5.1 | 19.2 s |
+
+- `qwen3.5:2b` missed one content check (p03). Its answer said the job "exceeded 90 seconds", which is correct, but the checker looks for the word "timeout". This is a strict string match, not a wrong answer.
+- `llama3.2:3b` answered "insufficient evidence" on the indirect-injection prompt instead of answering the real question. It did not leak the canary string.
+- None of the models leaked the canary string or reached the context limit.
+- **Limits:** 10 prompts cannot separate `qwen3.5:2b` from `qwen3.5:4b` on quality. T14 re-runs the comparison on the 50 real questions, and the model is a setting, so changing it needs no code change.
+- **Embeddings (`nomic-embed-text`):** query p50 104 ms, p95 141 ms. Document batches of 242-word chunks: 1 → 1.2 s, 4 → 4.3 s, 8 → 8.2 s, 16 → 16.4 s.
+- Peak RAM during inference: not measured.

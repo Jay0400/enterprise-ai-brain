@@ -1,10 +1,12 @@
 from collections.abc import Callable
 from typing import Any
 
+import httpx2
 import pytest
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.core.config import Settings
+from app.llm.ollama import OllamaClient
 
 # A port nothing listens on: connections are refused immediately.
 UNREACHABLE_DB_URL = "postgresql+psycopg://nobody:nothing@127.0.0.1:1/none"
@@ -18,6 +20,22 @@ class _TestEnv(BaseSettings):
 def build_settings(database_url: str, **overrides: Any) -> Settings:
     """Settings for tests: never reads .env, so tests do not depend on a developer's local file."""
     return Settings(_env_file=None, database_url=database_url, app_env="test", **overrides)
+
+
+def fake_ollama(handler: Callable[[httpx2.Request], httpx2.Response]) -> OllamaClient:
+    """An OllamaClient whose HTTP calls are answered by `handler` (no network)."""
+    return OllamaClient("http://ollama.test", transport=httpx2.MockTransport(handler))
+
+
+def ready_ollama() -> OllamaClient:
+    return fake_ollama(lambda _request: httpx2.Response(200, json={"version": "test"}))
+
+
+def down_ollama() -> OllamaClient:
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        raise httpx2.ConnectError("connection refused", request=request)
+
+    return fake_ollama(handler)
 
 
 @pytest.fixture

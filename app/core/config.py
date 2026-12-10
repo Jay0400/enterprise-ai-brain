@@ -20,6 +20,23 @@ class Settings(BaseSettings):
     db_connect_timeout_s: int = Field(default=3, ge=1, le=30)
     db_statement_timeout_ms: int = Field(default=5000, ge=100, le=60000)
 
+    # Local models via Ollama (runs natively on the host; see docs/ARCHITECTURE.md).
+    ollama_base_url: str = "http://127.0.0.1:11434"
+    ollama_embed_model: str = Field(default="nomic-embed-text", min_length=1)
+    ollama_chat_model: str = Field(default="qwen3.5:2b", min_length=1)
+    ollama_num_ctx: int = Field(default=4096, ge=1024, le=131072)
+    ollama_connect_timeout_s: float = Field(default=3.0, gt=0, le=30)
+    ollama_health_timeout_s: float = Field(default=2.0, gt=0, le=30)
+    ollama_embed_timeout_s: float = Field(default=15.0, gt=0, le=300)
+    ollama_chat_timeout_s: float = Field(default=120.0, gt=0, le=900)
+
+    @field_validator("ollama_base_url")
+    @classmethod
+    def _must_be_http_url(cls, value: str) -> str:
+        if not value.startswith(("http://", "https://")):
+            raise ValueError("must start with http:// or https://")
+        return value.rstrip("/")
+
     @field_validator("database_url")
     @classmethod
     def _must_use_psycopg_driver(cls, value: SecretStr) -> SecretStr:

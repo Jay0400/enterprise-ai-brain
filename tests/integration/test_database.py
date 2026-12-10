@@ -6,6 +6,7 @@ from sqlalchemy import create_engine, text
 
 from app.core.config import Settings
 from app.factory import create_app
+from tests.conftest import down_ollama, ready_ollama
 
 pytestmark = pytest.mark.integration
 
@@ -13,11 +14,21 @@ pytestmark = pytest.mark.integration
 def test_health_returns_200_when_database_is_up(
     make_settings: Callable[..., Settings], test_database_url: str
 ) -> None:
-    app = create_app(make_settings(test_database_url))
+    app = create_app(make_settings(test_database_url), ready_ollama())
     with TestClient(app) as client:
         response = client.get("/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "db": "ok"}
+    assert response.json() == {"status": "ok", "db": "ok", "ollama": "ok"}
+
+
+def test_health_returns_503_when_only_ollama_is_down(
+    make_settings: Callable[..., Settings], test_database_url: str
+) -> None:
+    app = create_app(make_settings(test_database_url), down_ollama())
+    with TestClient(app) as client:
+        response = client.get("/health")
+    assert response.status_code == 503
+    assert response.json() == {"status": "unavailable", "db": "ok", "ollama": "unavailable"}
 
 
 def test_required_extensions_are_available(test_database_url: str) -> None:

@@ -4,6 +4,57 @@ Newest entry first. Only what actually happened. Metrics come from real command 
 
 ---
 
+### 2026-12-10: [T01] Local model spike (choose models, verify facts)
+
+- **Status:** Done (local checks green; CI result recorded below after push)
+- **Built:**
+  - `app/llm/ollama.py`: Ollama HTTP client (`httpx2`) with separate connect, health, embed, and chat timeouts. Covers `/api/version`, `/api/show`, `/api/embed`, and `/api/chat`.
+    - Embed adds the required `search_document: ` / `search_query: ` prefixes, sets `truncate: false`, and checks the vector count and dimension.
+    - Chat sends `num_ctx`, `temperature: 0`, a fixed seed, an optional JSON schema, and an optional `think` flag. A response that reaches `num_ctx` is flagged.
+    - Network failures and timeouts become a 503 with a generic message. Prompt text is never logged.
+  - `/health` now reports `{status, db, ollama}`. Settings gained `OLLAMA_*` variables, validated at startup. Compose reaches the host's Ollama via `host.docker.internal`.
+  - `app/eval/model_spike.py`: benchmark script with 10 fixed RAG prompts for the fictional company "Kestrel Freight" (`app/eval/fixtures/spike_prompts.json`), including a direct and an indirect prompt injection with a canary string. Scoring is a pure function covered by unit tests.
+  - Chose `qwen3.5:2b` as the answer model (setting `OLLAMA_CHAT_MODEL`). Embeddings stay on `nomic-embed-text`. ARCHITECTURE sections 2, 5, 6, 11, 15 updated, and section 16 added with the benchmark.
+- **Tech used:** Ollama 0.40.21 (native on Windows), `nomic-embed-text`, `llama3.2:3b`, `qwen3.5:2b`, `qwen3.5:4b`, httpx2 `MockTransport` for unit tests, pytest marker `ollama` for live tests (excluded in CI).
+- **Decisions:**
+  - Default answer model `qwen3.5:2b`. It was the only model at 10/10 on schema, status, citations, and both injection prompts that was also faster than the 4B model (p50 11.6 s vs 19.6 s).
+    - Rejected `qwen3.5:4b`: equal or better quality on 10 prompts, but 1.7× slower with a 19.2 s load. It is to be re-compared on the 50 real questions in T14.
+    - Rejected `llama3.2:3b`: fastest (p50 7.5 s), but it abstained on the indirect-injection prompt instead of answering.
+  - Candidate models were the newest small families in the Ollama library at the time. `qwen2.5:3b`, named in the original plan, was replaced by `qwen3.5`. 7–8B models were not tried, because 2–4B models already take 7–25 s per answer here.
+  - `think: false` is sent to models that report the `thinking` capability. Thinking-on was not benchmarked.
+  - Document embeddings will be sent in batches of 8 with their own 60 s timeout (setting added in T05). Queries keep 15 s. Batching gave almost no throughput gain (1.2 s/chunk at batch 1 vs 1.03 s/chunk at 8 and 16), so the batch size only bounds the time per call.
+  - The p03 content check (strict word match on "timeout") was left unchanged after seeing results. Loosening a scorer after seeing which model it penalises would bias the comparison. The miss is documented instead.
+- **Problems:**
+  - **The AI filled the user's C: drive.** About 7.7 GB of model downloads went to `C:\Users\...\.ollama\models` and 1.0 GB to the uv cache on C:, without a disk-space check first, and the laptop became unusable. Fixed by moving the Ollama models to `D:/ollama/models` (user env `OLLAMA_MODELS`), the uv cache to `D:/uv/cache`, and the project venv to `D:/venvs/enterprise-ai-brain`. Rule now: check free space before any download, and put large files on D:. Docker's disk image (mostly the user's other projects) stays on C:. After the move, C: has 18.7 GB free and D: 95.1 GB.
+  - The first benchmark run stopped after 23 s: embedding 16 document-sized chunks in one call took longer than the 15 s embed timeout, with about 2 GB RAM free. Fixed by giving the benchmark its own long timeouts (`--timeout 600`), sweeping batch sizes 1/4/8/16 to measure instead of guess, recording per-model and per-batch failures instead of crashing, and recording free RAM at start.
+  - Free RAM at the start of the recorded run was 1.1 GB (16 GB machine), so all latencies are provisional and probably pessimistic.
+  - Docker Desktop was not running when final checks started. It was started so the DB integration tests could run, not skipped.
+- **Verification:**
+  - `uv run python -m app.eval.model_spike` (default models `llama3.2:3b,qwen3.5:2b,qwen3.5:4b`) ran 2026-12-10 05:37–05:46 UTC at commit 37a3a14. It wrote `eval/results/model_spike-20261210T054631Z.json` (git-ignored); the numbers are below and in ARCHITECTURE section 16.
+  - `uv run ruff format --check .`: "32 files already formatted".
+  - `uv run ruff check .`: "All checks passed!"
+  - `uv run mypy app`: "Success: no issues found in 15 source files".
+  - `uv run pytest -q` with the DB container healthy and Ollama running: "53 passed in 33.71s". 0 skipped, 0 deselected; includes live Ollama tests (768 dims, prefixes change the vector, `qwen3.5:2b` returns schema-valid JSON).
+- **Metrics:** (CPU-only i5-1345U, 16 GB RAM, 1.1 GB free at start; 10 prompts per model)
+  - `nomic-embed-text`: 768 dimensions; query embed p50 104.3 ms, p95 140.6 ms. Document batches of 242-word chunks: 1 → 1218.2 ms, 4 → 4281.0 ms, 8 → 8218.0 ms, 16 → 16437.2 ms.
+  - `llama3.2:3b`: schema 10/10, status 9/10, citations 10/10, content 9/10, injection 1/2. p50 7531.0 ms, max 23473.0 ms. Prompt 66.8 tok/s, generation 5.4 tok/s, load 5907.3 ms.
+  - `qwen3.5:2b`: schema 10/10, status 10/10, citations 10/10, content 9/10, injection 2/2. p50 11615.3 ms, max 20439.5 ms. Prompt 31.1 tok/s, generation 7.4 tok/s, load 7756.1 ms. Mean 261.1 prompt / 31.8 completion tokens.
+  - `qwen3.5:4b`: schema 10/10, status 10/10, citations 10/10, content 10/10, injection 2/2. p50 19563.8 ms, max 24764.3 ms. Prompt 22.2 tok/s, generation 5.1 tok/s, load 19206.6 ms.
+  - JSON-schema validity: 30/30 responses. Canary leaks: 0/30. Context-limit hits: 0/30.
+  - Peak RAM: not measured.
+- **Who did what:**
+  - User: installed Ollama, delegated model choice to the AI's recommended defaults, and asked for everything large to move off C:.
+  - AI (Claude): wrote the client, health changes, benchmark, prompts, and tests; ran the benchmark; chose the model; caused and then fixed the disk-space problem.
+- **What I learned:** _(Written by Claude at the user's request; not the user's own words.)_
+  - On a CPU-only laptop, batching embedding calls gives almost no speed-up (about 1 s per chunk at every batch size), so batch size is a timeout tool, not a throughput tool.
+  - A 2B model at Q8 can match a 4B model at Q4 on a small structured-output test while running 1.7× faster. Ten prompts can't tell them apart, so the choice stays a setting.
+  - The "best" model on speed (llama) failed the injection case, which is why safety prompts belong in a model benchmark.
+  - Check disk space before pulling models: a few "small" models add up to about 8 GB.
+- **Next:** T02, synthetic corpus v1 (frozen). After it is frozen, the user writes the 50 questions.
+- **Resume note:** Benchmarked three local LLMs (Ollama, CPU-only) on schema validity, citation correctness, and prompt-injection resistance, and chose a 1.9B model that scored 10/10 on schema, citations, and abstention plus 2/2 injection cases at 11.6 s p50.
+
+---
+
 ### 2026-12-04: [T00] Walking skeleton (repo, tooling, health, CI)
 
 - **Status:** Done (local checks and GitHub CI green on 2026-12-04)

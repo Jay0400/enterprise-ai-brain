@@ -38,7 +38,8 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run ruff check .
       - run: uv run mypy app
-      - run: uv run pytest
+      # CI has no Ollama: live-model tests are deselected here and run locally.
+      - run: uv run pytest -m "not ollama"
 
   docker:
     name: Docker image builds
