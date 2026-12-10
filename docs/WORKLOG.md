@@ -6,7 +6,7 @@ Newest entry first. Only what actually happened. Metrics come from real command 
 
 ### 2026-12-10: [T01] Local model spike (choose models, verify facts)
 
-- **Status:** Done (local checks green; CI result recorded below after push)
+- **Status:** Done (local checks and GitHub CI green on 2026-12-10)
 - **Built:**
   - `app/llm/ollama.py`: Ollama HTTP client (`httpx2`) with separate connect, health, embed, and chat timeouts. Covers `/api/version`, `/api/show`, `/api/embed`, and `/api/chat`.
     - Embed adds the required `search_document: ` / `search_query: ` prefixes, sets `truncate: false`, and checks the vector count and dimension.
@@ -35,6 +35,7 @@ Newest entry first. Only what actually happened. Metrics come from real command 
   - `uv run ruff check .`: "All checks passed!"
   - `uv run mypy app`: "Success: no issues found in 15 source files".
   - `uv run pytest -q` with the DB container healthy and Ollama running: "53 passed in 33.71s". 0 skipped, 0 deselected; includes live Ollama tests (768 dims, prefixes change the vector, `qwen3.5:2b` returns schema-valid JSON).
+  - GitHub CI run 48483035188 (commit 2adbbc6): `conclusion=success`. Jobs "Format, lint, typecheck, test": success; "Docker image builds": success. CI excludes the live `ollama` tests.
 - **Metrics:** (CPU-only i5-1345U, 16 GB RAM, 1.1 GB free at start; 10 prompts per model)
   - `nomic-embed-text`: 768 dimensions; query embed p50 104.3 ms, p95 140.6 ms. Document batches of 242-word chunks: 1 → 1218.2 ms, 4 → 4281.0 ms, 8 → 8218.0 ms, 16 → 16437.2 ms.
   - `llama3.2:3b`: schema 10/10, status 9/10, citations 10/10, content 9/10, injection 1/2. p50 7531.0 ms, max 23473.0 ms. Prompt 66.8 tok/s, generation 5.4 tok/s, load 5907.3 ms.
