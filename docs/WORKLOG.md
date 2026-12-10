@@ -6,7 +6,7 @@ Newest entry first. Only what actually happened. Metrics come from real command 
 
 ### 2026-12-10: [T03] Schema, migrations, seed data, append-only audit
 
-- **Status:** Done locally; GitHub CI result to be recorded after push
+- **Status:** Done (local checks and GitHub CI green on 2026-12-10)
 - **Built:**
   - Alembic migration `0001` (`app/db/migrations`): tenants, users, groups, user_groups, acl_sets, documents, chunks, sessions, audit_log in schema `app`. Same-tenant integrity is enforced by composite foreign keys. A chunk's (`document_id`, `tenant_id`, `acl_set_id`) references its document's with `ON UPDATE CASCADE`, so changing a document's access moves all its chunks in one statement. `acl_sets.group_ids` must be sorted and unique. The BM25 index is left for T06.
   - Two database roles, created by `app/db/bootstrap.py` as the superuser: `brain_owner` (owns the schema, runs migrations and the seed) and `brain_app` (the app; no DDL; `audit_log` is SELECT/INSERT only). A trigger blocks `UPDATE`, `DELETE` and `TRUNCATE` on `audit_log` even for the owner.
@@ -33,6 +33,7 @@ Newest entry first. Only what actually happened. Metrics come from real command 
   - `uv run pytest -v -rE --durations=8`: "123 passed in 42.07s", 0 skipped; then `uv run pytest -q` twice: "123 passed in 27.70s", "123 passed in 24.70s". No `brain_test_*` databases left afterwards (count 0).
   - `docker compose build` and `docker compose up -d`: `migrate` "Exited (0)" with `migrate_done` (revision 0001) and `seed_done` (all zero); `app` "Up (healthy)"; `GET /health` returned HTTP 200 `{"status":"ok","db":"ok","ollama":"ok"}`; `pg_stat_activity` showed the app connected as `brain_app`; the image's `data/` holds only `corpus/manifest.json` and runs as `appuser`.
   - No `.venv` was created in the repo (`ls -d .venv`: not found).
+  - GitHub CI run 48525406897 (commit 58c0b45): `conclusion=success`. "Format, lint, typecheck, test": success, with `uv run pytest -m "not ollama"` reporting "120 passed, 3 deselected in 5.96s" (migrations, roles and seed run against the CI Postgres service). "Docker image builds": success.
 - **Metrics:**
   - Test count: 123 (was 76 after T02).
   - Full test suite: 24.70–42.07 s across three runs (one anomalous run at 3445.71 s, see Problems).
@@ -41,7 +42,7 @@ Newest entry first. Only what actually happened. Metrics come from real command 
   - User: said "yes" to start T03.
   - AI (Claude): designed the roles, schema, and integrity rules; wrote the migration, bootstrap, seed, CLI, compose/CI changes, and all tests; ran the checks.
 - **What I learned:** _(not yet provided; to be asked)_
-- **Next:** Push and record the CI result. Then T04: login, sessions, roles.
+- **Next:** T04: login, sessions, roles.
 - **Resume note:** Built a PostgreSQL schema with database-enforced tenant isolation (composite foreign keys), least-privilege app role, and a trigger-enforced append-only audit log, verified by integration tests run against throwaway databases.
 
 ---
