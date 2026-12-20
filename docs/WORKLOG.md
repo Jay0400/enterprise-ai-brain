@@ -6,7 +6,7 @@ Newest entry first. Only what actually happened. Metrics come from real command 
 
 ### 2026-12-20: [UI round after T04] Persona picker, real Library / Access control / Audit pages
 
-- **Status:** Done locally (CI result to be recorded after push)
+- **Status:** Done (local checks and GitHub CI green on 2026-12-20)
 - **Built:**
   - **Why:** after seeing the T04 UI, the user said it "says nothing", looks bland, has no real feature and is the wrong style. They chose a persona-picker first screen and a "bolder light" style (light base, dark side rail, large headings, one accent colour for access).
   - **Backend:** `python -m app.db.manage catalog` loads the 100 corpus documents and their ACL sets from the manifest, checking each file's SHA-256 (no chunks yet); `setup` now runs it last. `app/access.py` computes a user's allowed ACL sets. New read-only endpoints: `GET /api/documents` (filtered; no admin bypass), `GET /api/admin/documents` (admin), `GET /api/audit?limit=` (auditor, own tenant). The Docker image now includes `data/corpus/`.
@@ -28,12 +28,13 @@ Newest entry first. Only what actually happened. Metrics come from real command 
   - `python -m app.db.manage catalog` on the dev DB → created 100, then unchanged 100 on a second run.
   - `docker compose up -d --build` → migrate logged `bootstrap_done`, `migrate_done`, `seed_done`, `catalog_done` (unchanged 100); `/health` on :8010 → ok.
   - `web/`: `npm run lint`, `npm run typecheck`, `npm run build` pass (routes `/`, `/ask`, `/audit`, `/documents`, `/login` partially prerendered).
+  - GitHub Actions run 50633690063 on commit 3288a39: all 3 jobs succeeded (Python checks and tests, web lint/typecheck/build, Docker image build).
   - Manual: headless Edge driven over CDP clicked through the real persona picker for Priya (admin), Tom and Raj (auditors), Aisha and Sam (employees). Library counts matched the manifest (27, 27, 22), Tom got the not-found page on `/documents`, and Raj's audit log showed only Brightwater events.
 - **Metrics:** not measured (no performance numbers taken).
 - **Who did what:** the user rejected the T04 UI and chose the direction (persona picker, bolder light style, real features on every page). Code, docs and verification were AI-generated.
 - **What I learned:** _(not yet provided; to be asked)_
-- **Next:** commit and push, record CI; then fast-track asking questions (T05 ingest of chunks and embeddings → T06–T09) so the Ask page works.
-- **Resume note:** (after CI) Built a persona-based demo entry and permission-aware document, access-control and audit views backed by database-enforced ACL filtering, covered by a 14-user leak-matrix test.
+- **Next:** fast-track asking questions (T05 ingest of chunks and embeddings → T06–T09) so the Ask page works.
+- **Resume note:** Built a persona-based demo entry and permission-aware document, access-control and audit views backed by database-enforced ACL filtering, covered by a 14-user leak-matrix test.
 
 ---
 
