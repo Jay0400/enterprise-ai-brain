@@ -30,15 +30,15 @@ Newest entry first. Only what actually happened. Metrics come from real command 
 - **Verification:**
   - Local, no Postgres: `uv run ruff format --check .` → 101 files already formatted; `uv run ruff check .` → All checks passed!; `uv run mypy app tests` → Success: no issues found in 91 source files; `uv run pytest -q -m "not integration and not ollama and not live"` → 160 passed, 175 deselected.
   - GitHub Actions run 50642491631 (branch `wip/t05-t08-retrieval`): all 3 jobs succeeded; `uv run pytest -m "not ollama and not live"` → 331 passed, 4 deselected.
-  - FINAL_CI_PLACEHOLDER
+  - GitHub Actions run 50643301023 (docs and metric changes): all 3 jobs succeeded; 331 passed, 4 deselected, 1 warning (a deprecated `Result.tuples()` in `test_ingest.py`, then replaced; the run on `main` is recorded below).
   - `web/`: `npm run lint`, `npm run typecheck`, `npm run build` pass.
   - Manual: headless Edge screenshot of the admin Vault (against the stub API) showing the upload form, group checkboxes and the Indexed column.
 - **Metrics:** (CI runner, offline hashing embedder; from the pytest "metrics" section of run 50642491631)
   - Corpus ingest: 100 documents, 603 chunks in 0.52 s. With Gemini: not measured.
   - Leak matrix, 14 users × 133 probes (21 generic, 56 restricted titles, 56 canaries) = 1,862 searches per mode: BM25 42,301 returned chunks checked, vector 93,100, hybrid 18,620; **0 leaks** in all three.
   - Canary search: 699 non-reader checks, 0 canaries found; for readers the canary chunk ranked min 1, median 1, max 5 over 85 searches.
-  - Smoke harness (not a benchmark: 6 AI-drafted questions, hashing embedder): recall@10 1.0 for all three modes; MRR BM25 0.6444, vector 0.7222, hybrid 0.7222.
-  - Retrieval latency p50/p95: LATENCY_PLACEHOLDER
+  - Smoke harness (not a benchmark: 6 AI-drafted questions, hashing embedder; runs 50642491631 and 50643301023): recall@10 1.0 for all three modes; MRR BM25 0.6444, vector 0.7222, hybrid 0.7222.
+  - Retrieval step latency over the 1,862 leak-matrix searches per mode (run 50643301023): BM25 step p50 0.51 ms, p95 0.65 ms; vector step p50 0.57 ms, p95 0.65 ms; hybrid total p50 1.76 ms, p95 2.12 ms. These are database-step times on a CI runner (603 corpus chunks plus about 120 test chunks) with the in-process hashing embedder; they exclude a real embedding call and are not the T14 latency benchmark.
 - **Who did what:** the user chose the order (T05–T08), named the requirements (admin-only CSRF-protected upload, page/offset metadata, deterministic CI embedder, idempotent bulk ingest with audit events, filter-before-rank, hypothesis and leak-matrix tests, RRF k = 60 with per-chunk ranks and timings) and decided to start Docker only when running the app and to use a Gemini key. Code, tests, docs and verification were AI-generated.
 - **What I learned:** _(not yet provided; to be asked)_
 - **Next:** add `GEMINI_API_KEY` to `.env`, start Docker, run `uv run python -m app.db.manage setup` then `uv run python -m app.ingest corpus` (measures real ingest time), and `uv run pytest -m live`. Then T09 (`POST /api/query`, cited answers, Answer Receipt).

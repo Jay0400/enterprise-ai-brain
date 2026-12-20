@@ -229,12 +229,13 @@ def test_admin_upload_is_searchable_by_readers_only(app: FastAPI, owner_engine: 
             ),
             {"id": body["document_id"]},
         ).one()
-        chunk_access = set(
-            conn.execute(
+        chunk_access = {
+            (r.tenant_id, r.acl_set_id)
+            for r in conn.execute(
                 text("SELECT DISTINCT tenant_id, acl_set_id FROM chunks WHERE document_id = :id"),
                 {"id": body["document_id"]},
-            ).tuples()
-        )
+            )
+        }
         audit = conn.execute(
             text(
                 "SELECT user_id, details FROM audit_log WHERE event_type = 'admin.document_upload' "
