@@ -6,7 +6,7 @@ Newest entry first. Only what actually happened. Metrics come from real command 
 
 ### 2026-12-20: [T04] Login, sessions, roles + Next.js frontend
 
-- **Status:** Done locally (GitHub CI result to be recorded after push)
+- **Status:** Done (local checks and GitHub CI green on 2026-12-20)
 - **Built:**
   - **Auth API:** `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/me`.
     - Server-side sessions: a random token in an HttpOnly, SameSite=Lax cookie; only its SHA-256 is stored. Secure flag comes from `SESSION_COOKIE_SECURE`; lifetime 8 hours.
@@ -49,6 +49,7 @@ Newest entry first. Only what actually happened. Metrics come from real command 
     - Responses carry `X-Frame-Options: DENY`, `nosniff` and `Referrer-Policy`.
     - API log lines carry `user_id` and `tenant_id`; no email or password matches found.
   - `docker compose up -d --build`: `migrate` "Exited (0)" at revision `0002`, `app` healthy, `/health` returned `{"status":"ok","db":"ok","ollama":"ok"}`.
+  - GitHub CI run 50630417879 (commit d7408e3): `conclusion=success`. Jobs: "Format, lint, typecheck, test" success; "Web (lint, typecheck, build)" success; "Docker image builds" success.
 - **Metrics:**
   - Tests: 161 (was 123 after T03). Full suite 60.02 s and 63.13 s.
   - `web/node_modules`: 444 MB, 22,119 files. Login latency: not measured.
@@ -56,7 +57,7 @@ Newest entry first. Only what actually happened. Metrics come from real command 
   - User: chose Next.js (App Router, TypeScript, Tailwind) with an `/api` proxy, the visual design system, the demo-accounts drawer, and the auth requirements.
   - AI (Claude): implemented the backend auth, migration 0002, tests, and the `web/` app; updated the docs; ran all checks.
 - **What I learned:** _(not yet provided; to be asked)_
-- **Next:** Push and record the CI result. Then T05: admin uploads a document with access settings (needs `python-multipart` for uploads; not yet approved).
+- **Next:** T05: admin uploads a document with access settings (needs `python-multipart` for uploads; not yet approved).
 - **Resume note:** Built server-side session auth (hashed tokens, CSRF on every state-changing request, per-request principal from the database, role guards) with audited logins, and a Next.js frontend proxying a FastAPI JSON API, verified by 36 integration tests.
 
 ---
