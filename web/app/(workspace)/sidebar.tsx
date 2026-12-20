@@ -1,8 +1,8 @@
 import { cookies } from "next/headers";
 
-import { requireMe } from "@/lib/api";
+import { apiGet, requireMe } from "@/lib/api";
 import { getHealth } from "@/lib/health";
-import type { Health, Role } from "@/lib/types";
+import type { Health, McpTokenStatus, Role } from "@/lib/types";
 
 import { SIDEBAR_COOKIE, type NavItem, type StatusItem } from "./sidebar-config";
 import { SidebarShell } from "./sidebar-shell";
@@ -17,7 +17,7 @@ const NAV: { item: NavItem; roles: readonly Role[] }[] = [
   { item: { href: "/audit", label: "Audit Ledger", icon: "ledger" }, roles: ["auditor", "admin"] },
 ];
 
-function statuses(health: Health | null): StatusItem[] {
+function statuses(health: Health | null, mcp: McpTokenStatus | null): StatusItem[] {
   if (!health) {
     return [{ label: "API", value: "unreachable", state: "down" }];
   }
@@ -32,18 +32,31 @@ function statuses(health: Health | null): StatusItem[] {
       state: health.ollama === "ok" ? "ok" : "down",
     });
   }
-  // Shown honestly: there is no MCP server in this project yet.
-  items.push({ label: "MCP server", value: "not built", state: "off" });
+  items.push(
+    mcp?.active
+      ? { label: "MCP server", value: "stdio Â· token active", state: "ok" }
+      : { label: "MCP server", value: "stdio Â· no token", state: "off" },
+  );
   return items;
 }
 
+// The MCP server runs as a separate stdio process on the user's machine, so the web app cannot
+// see it running; what it can show truthfully is whether this user has a usable token.
+async function mcpStatus(): Promise<McpTokenStatus | null> {
+  try {
+    return await apiGet<McpTokenStatus>("/api/auth/mcp-token");
+  } catch {
+    return null;
+  }
+}
+
 export async function Sidebar() {
-  const [me, health, jar] = await Promise.all([requireMe(), getHealth(), cookies()]);
+  const [me, health, jar, mcp] = await Promise.all([requireMe(), getHealth(), cookies(), mcpStatus()]);
   return (
     <SidebarShell
       initiallyCollapsed={jar.get(SIDEBAR_COOKIE)?.value === "collapsed"}
       items={NAV.filter((n) => n.roles.includes(me.role)).map((n) => n.item)}
-      statuses={statuses(health)}
+      statuses={statuses(health, mcp)}
     />
   );
 }

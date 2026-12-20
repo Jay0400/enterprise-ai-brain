@@ -170,3 +170,8 @@ export type PersonaTenant = {
   groups: number;
   personas: Persona[];
 };
+
+// GET/POST /api/auth/mcp-token: a token for the stdio MCP server (app/mcp_server.py). The token
+// itself is returned once, by POST, and only its hash is stored.
+export type McpTokenStatus = { active: boolean; expires_at: string | null; command: string; token_env: string };
+export type McpToken = { token: string; expires_at: string; command: string; token_env: string };

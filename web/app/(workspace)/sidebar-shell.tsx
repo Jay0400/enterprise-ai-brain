@@ -122,17 +122,18 @@ export function SidebarShell({
       <div className="mt-auto border-t border-hairline px-3 py-3">
         <ul className={collapsed ? "flex flex-col items-center gap-2 py-1" : "space-y-1.5"}>
           {statuses.map((s) => (
-            <li
-              key={s.label}
-              title={`${s.label}: ${s.value}`}
-              className="flex items-center gap-2 px-1 text-[12px] text-muted"
-            >
-              <span className={`size-1.5 shrink-0 rounded-full ${DOT[s.state]}`} aria-hidden="true" />
-              {!collapsed && (
-                <>
-                  <span>{s.label}</span>
-                  <span className="ml-auto font-mono text-[11px] text-faint">{s.value}</span>
-                </>
+            <li key={s.label} title={`${s.label}: ${s.value}${s.detail ? ` · ${s.detail}` : ""}`} className="px-1">
+              <div className="flex items-center gap-2 text-[12px] text-muted">
+                <span className={`size-1.5 shrink-0 rounded-full ${DOT[s.state]}`} aria-hidden="true" />
+                {!collapsed && (
+                  <>
+                    <span>{s.label}</span>
+                    <span className="ml-auto font-mono text-[11px] text-faint">{s.value}</span>
+                  </>
+                )}
+              </div>
+              {!collapsed && s.detail && (
+                <code className="mt-0.5 block truncate pl-3.5 font-mono text-[10.5px] text-faint">{s.detail}</code>
               )}
             </li>
           ))}

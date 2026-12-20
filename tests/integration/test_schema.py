@@ -17,6 +17,7 @@ pytestmark = pytest.mark.integration
 
 ZERO_VECTOR = "[" + ",".join(["0"] * 768) + "]"
 HEAD = "0005"
+CSRF = "c" * 43  # sessions.csrf_token needs at least 32 characters
 APP_TABLES = {
     "tenants",
     "users",
@@ -259,7 +260,7 @@ def test_session_scope_is_checked_and_downgrade_drops_mcp_sessions(
     engine = create_engine(owner)
     insert = (
         "INSERT INTO sessions (token_hash, user_id, csrf_token, expires_at, scope) "
-        "VALUES (:h, :u, 'c', now() + interval '1 hour', :scope)"
+        "VALUES (:h, :u, :c, now() + interval '1 hour', :scope)"
     )
     try:
         with engine.begin() as conn:
@@ -267,17 +268,22 @@ def test_session_scope_is_checked_and_downgrade_drops_mcp_sessions(
             for scope in ("web", "mcp"):
                 conn.execute(
                     text(insert),
-                    {"h": hashlib.sha256(scope.encode()).digest(), "u": user_id, "scope": scope},
+                    {
+                        "h": hashlib.sha256(scope.encode()).digest(),
+                        "u": user_id,
+                        "c": CSRF,
+                        "scope": scope,
+                    },
                 )
             default = conn.execute(
                 text(
                     "INSERT INTO sessions (token_hash, user_id, csrf_token, expires_at) "
-                    "VALUES (:h, :u, 'c', now()) RETURNING scope"
+                    "VALUES (:h, :u, :c, now() + interval '1 hour') RETURNING scope"
                 ),
-                {"h": hashlib.sha256(b"default").digest(), "u": user_id},
+                {"h": hashlib.sha256(b"default").digest(), "u": user_id, "c": CSRF},
             ).scalar_one()
         assert default == "web"
-        exc = _fails(engine, insert, IntegrityError, h=b"x" * 32, u=user_id, scope="admin")
+        exc = _fails(engine, insert, IntegrityError, h=b"x" * 32, u=user_id, c=CSRF, scope="admin")
         assert "sessions_scope_check" in str(exc)
 
         downgrade(owner, "0004")

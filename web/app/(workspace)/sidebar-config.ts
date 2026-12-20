@@ -5,4 +5,5 @@ export const SIDEBAR_COOKIE = "sidebar";
 
 export type NavIcon = "search" | "vault" | "people" | "shield" | "ledger";
 export type NavItem = { href: string; label: string; icon: NavIcon };
-export type StatusItem = { label: string; value: string; state: "ok" | "down" | "off" };
+// `detail` is a second line, e.g. the command that starts the MCP server.
+export type StatusItem = { label: string; value: string; state: "ok" | "down" | "off"; detail?: string };

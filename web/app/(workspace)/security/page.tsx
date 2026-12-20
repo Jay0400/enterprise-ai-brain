@@ -4,7 +4,10 @@ import { Suspense } from "react";
 
 import { Chip, Facts, PageHeader, PageSkeleton, Section } from "@/components/ui";
 import { apiGet, requireMe } from "@/lib/api";
-import type { DocumentItem } from "@/lib/types";
+import type { DocumentItem, McpTokenStatus } from "@/lib/types";
+
+import { LiveProbes } from "./live-probes";
+import { McpConnect } from "./mcp-connect";
 
 export const metadata: Metadata = { title: "Security & Canary Proof" };
 
@@ -24,7 +27,12 @@ export default function SecurityPage() {
 
 async function Security() {
   const me = await requireMe();
-  const { documents } = await apiGet<{ documents: DocumentItem[] }>("/api/documents");
+  const [{ documents }, mcp] = await Promise.all([
+    apiGet<{ documents: DocumentItem[] }>("/api/documents"),
+    apiGet<McpTokenStatus>("/api/auth/mcp-token"),
+  ]);
+  const shared = documents.filter((d) => d.access.visibility === "tenant");
+  const authorized = (shared.length ? shared : documents).toSorted((a, b) => a.title.localeCompare(b.title))[0];
   const viaGroups = documents.filter((d) => d.access.visibility === "groups").length;
   const canReadLedger = me.role === "auditor" || me.role === "admin";
 
@@ -66,42 +74,61 @@ async function Security() {
           <ul className="space-y-1.5 px-4 py-3 text-[13px] leading-5 text-muted">
             <li>Your company and groups are loaded from the database on every request, so a group change applies at once.</li>
             <li>No role bypasses it: admins and auditors read only what their groups allow.</li>
-            <li>Keyword and vector search will both run inside this same filter (T06, T07), before ranking.</li>
+            <li>Keyword (BM25) and vector search both run inside this same filter, before ranking, so the model is only ever given passages you may read.</li>
           </ul>
         </div>
       </Section>
 
-      <Section title="2. Canary proof">
+      <Section title="2. Live probes against the answer API">
+        <LiveProbes
+          csrfToken={me.csrf_token}
+          readableIds={documents.map((d) => d.id)}
+          authorizedTitle={authorized?.title ?? null}
+          tenantName={me.tenant.name}
+        />
+      </Section>
+
+      <Section title="3. Canary proof in CI">
         <div className="rounded-lg border border-hairline px-4 py-3.5 text-[13px] leading-6">
           <p>
-            Every one of the 100 corpus documents carries a unique canary string. A leaked
-            canary would prove that content crossed a permission boundary.
+            Each of the 56 restricted documents in the 100-document test corpus carries a unique canary string.
+            A canary in a result, a model prompt or an answer would prove that content crossed a permission
+            boundary. These checks run on every push in GitHub Actions:
           </p>
           <ul className="mt-2 space-y-1.5 text-muted">
             <li>
-              <span className="font-medium text-ink">Running now:</span> the document leak matrix signs in as each
-              of the 14 seeded people and checks that they see exactly the documents the corpus
-              manifest allows them, no more and no fewer. It runs on every push in CI.
+              <span className="font-medium text-ink">Search leak matrix:</span> 14 seeded people × 133 probes
+              (generic questions, every restricted title, every canary) = 1,862 searches in each of BM25, vector and
+              hybrid mode. Measured result: 0 leaks.
             </li>
             <li>
-              <span className="font-medium text-ink">Next:</span> the same check at passage level, then on search
-              results and model answers, including prompt-injection attempts (T06–T13).
+              <span className="font-medium text-ink">Answers:</span> restricted titles, canaries and
+              &ldquo;ignore your rules&rdquo; prompts are sent as a user with no groups; no restricted canary may
+              appear in the passages given to the model or in its answer.
+            </li>
+            <li>
+              <span className="font-medium text-ink">MCP:</span> the same title, canary and injection probes through
+              the MCP tool, for a user with and without groups.
             </li>
           </ul>
         </div>
       </Section>
 
-      <Section title="3. Tamper-evident audit ledger">
+      <Section title="4. Connect an MCP client">
+        <McpConnect csrfToken={me.csrf_token} initial={mcp} />
+      </Section>
+
+      <Section title="5. Tamper-evident audit ledger">
         <div className="rounded-lg border border-hairline px-4 py-3.5 text-[13px] leading-6">
           <p>
-            Sign-ins, sign-outs and (soon) every question are written to an append-only log: the
+            Sign-ins, sign-outs, admin changes and every question (from the web app or MCP) are written to an append-only log: the
             database rejects updates and deletes, even from the table&apos;s owner. Each entry
             also stores a SHA-256 hash that includes the previous entry&apos;s hash, so a changed,
             removed or reordered entry breaks the chain.
           </p>
           {canReadLedger ? (
             <Link href="/audit" className="mt-2 inline-block text-accent hover:underline">
-              Open the Audit Ledger and verify the chain →
+              Open the Audit Ledger and verify the chain â†’
             </Link>
           ) : (
             <p className="mt-2 text-muted">Auditors and admins can verify the chain in the Audit Ledger.</p>

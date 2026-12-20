@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import io
 import json
+import logging
 import os
 import subprocess
 import sys
@@ -195,7 +196,8 @@ def test_expired_token_and_inactive_user_are_rejected(
     with owner_engine.begin() as conn:
         conn.execute(
             text(
-                "UPDATE sessions SET expires_at = now() - interval '1 second' WHERE token_hash = :h"
+                "UPDATE sessions SET created_at = now() - interval '2 hours', "
+                "expires_at = now() - interval '1 second' WHERE token_hash = :h"
             ),
             {"h": hash_token(expired)},
         )
@@ -250,11 +252,15 @@ def test_search_is_audited_without_logging_the_query(
 ) -> None:
     token = _issue(app, HR_EMPLOYEE)
     stream = io.StringIO()
+    root = logging.getLogger()
+    handlers, level = root.handlers[:], root.level
     configure_logging("DEBUG", stream=stream)
     try:
         result = _search(app_engine, token, "annual leave PLATYPUS", top_k=3)
     finally:
-        configure_logging()
+        # Put back the handlers exactly: a new stdout handler made inside a captured test
+        # would point at a capture file that pytest closes afterwards.
+        root.handlers, root.level = handlers, level
     structured = result["structuredContent"]
     assert structured["mode"] == "hybrid"
     assert 1 <= len(structured["results"]) <= 3
