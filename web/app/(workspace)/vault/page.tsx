@@ -73,7 +73,12 @@ async function Vault({ searchParams }: { searchParams: PageProps<"/vault">["sear
           items={[
             { value: all.documents.length, label: "documents in the company" },
             { value: restricted, label: "restricted to groups" },
-            { value: chunks, label: notIndexed ? `chunks indexed (${notIndexed} documents not yet)` : "chunks indexed" },
+            {
+              value: chunks,
+              label: notIndexed
+                ? `chunks indexed (${notIndexed} ${notIndexed === 1 ? "document" : "documents"} not yet)`
+                : "chunks indexed",
+            },
             { value: `${mine.size}/${all.documents.length}`, label: "readable by you" },
           ]}
         />
@@ -92,7 +97,11 @@ async function Vault({ searchParams }: { searchParams: PageProps<"/vault">["sear
                 <AccessChip access={doc.access} />
               </td>
               <td className={`${cellClass} font-mono text-[11px] whitespace-nowrap text-muted`}>
-                {doc.chunk_count > 0 ? `${doc.chunk_count} chunks` : <Chip>not indexed</Chip>}
+                {doc.chunk_count === 0 ? (
+                  <Chip>not indexed</Chip>
+                ) : (
+                  `${doc.chunk_count} ${doc.chunk_count === 1 ? "chunk" : "chunks"}`
+                )}
               </td>
               <td className={cellClass}>
                 {mine.has(doc.id) ? <Chip tone="accent">can read</Chip> : <Chip>no access</Chip>}

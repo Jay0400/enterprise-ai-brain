@@ -22,7 +22,7 @@ from hypothesis import strategies as st
 from sqlalchemy import Connection, Engine, text
 
 from app.eval.corpus import Manifest
-from app.eval.retrieval import user_scope
+from app.eval.retrieval import percentile, user_scope
 from app.llm.fake import HashingEmbeddings, hashing_vector
 from app.retrieval.access import AccessScope, scope_for, vector_literal
 from app.retrieval.retriever import MODES, Mode, retrieve
@@ -122,6 +122,8 @@ def test_leak_matrix(
     leaks: list[tuple[str, str, int]] = []
     runs = checked = 0
     hits_per_user: Counter[str] = Counter()
+    step_ms: list[float] = []
+    step = {"bm25": "bm25", "vector": "vector", "hybrid": "total"}[mode]
     top_k = 10 if mode == "hybrid" else 50
     with app_engine.connect() as conn:
         for persona in world.personas:
@@ -131,6 +133,7 @@ def test_leak_matrix(
                     conn, scope, probe, EMBEDDER, mode=mode, candidates=50, top_k=top_k
                 )
                 runs += 1
+                step_ms.append(result.timings_ms.get(step, 0.0))
                 for hit in result.hits:
                     checked += 1
                     source = world.chunks.get(hit.chunk_id)
@@ -139,7 +142,9 @@ def test_leak_matrix(
                 hits_per_user[persona.email] += len(result.hits)
     record_metric(
         f"leak matrix [{mode}]: {len(world.personas)} users x {len(world.probes)} probes = "
-        f"{runs} searches, {checked} returned chunks checked, {len(leaks)} leaks"
+        f"{runs} searches, {checked} returned chunks checked, {len(leaks)} leaks; "
+        f"{step} step p50 {percentile(step_ms, 50)} ms, p95 {percentile(step_ms, 95)} ms "
+        "(CI runner, hashing embedder)"
     )
     assert leaks == []
     # Not vacuous: every user got results (each tenant has tenant-wide documents).

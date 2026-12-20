@@ -1,14 +1,19 @@
 # Tasks: Enterprise AI Brain (core)
 
 **Status:** Approved 2026-12-04; Phase 2 in progress
-**Last updated:** 2026-12-20
+**Last updated:** 2026-12-20 (T05–T08 done)
 
 Tasks are built one at a time, in order. A task is done only when the formatter, linter, type checker, and all tests pass, and a `docs/WORKLOG.md` entry records the real command output.
 
 **Standard check (every task):**
 
 ```
-uv run ruff format --check . && uv run ruff check . && uv run mypy app && uv run pytest
+uv run ruff format --check . && uv run ruff check . && uv run mypy app tests && uv run pytest -m "not ollama and not live"
+```
+
+Database tests need Postgres. Docker is not run on the dev laptop unless the user starts it, so the full suite runs in GitHub Actions (a ParadeDB service container); locally, `-m "not integration and not ollama and not live"` runs everything that needs no database.
+
+```
 ```
 
 ## Required measurements → where they are produced
@@ -120,7 +125,9 @@ uv run ruff format --check . && uv run ruff check . && uv run mypy app && uv run
 
 > **Follow-up (2026-12-20, at the user's request):** pluggable model providers (`LLM_PROVIDER=groq|gemini|ollama`, `EMBEDDING_PROVIDER=gemini|ollama`; Ollama optional, `/health` checks it only when used), a per-tenant SHA-256 hash chain on `audit_log` (migration 0003, `GET /api/audit/verify`), admins may read their tenant's ledger, and the Glean × Onyx style frontend with Geist fonts (sidebar, Switch Demo User popover, centered search with Answer Receipt, Document Vault, Security & Canary Proof, Audit Ledger). See WORKLOG.
 
-### - [ ] T05: Admin uploads a document with access settings
+### - [x] T05: Admin uploads a document with access settings
+
+> **Done 2026-12-20.** Raw-body upload instead of multipart (ARCHITECTURE D13); the upload page is the admin view of `/vault`; pagination moved to T10. See WORKLOG.
 
 > **Partly pulled forward (UI round after T04, 2026-12-20):** the `catalog` command loads the corpus `documents` rows and ACL sets (no chunks), and a first `GET /api/admin/documents` (no pagination) backs the read-only Access control page. Still to do here: upload, parsing, chunking, embedding, bulk ingest into chunks, pagination.
 
@@ -128,7 +135,7 @@ uv run ruff format --check . && uv run ruff check . && uv run mypy app && uv run
 - **Scope:**
   - `POST`/`GET /api/admin/documents`.
   - Parsing (md, txt, pdf), chunking, embedding, ACL-set resolution, chunk insert in one transaction.
-  - Admin upload page and document list in `web/` (`/documents`).
+  - Admin upload page and document list in `web/` (the admin "Whole company" view of `/vault`).
   - Bulk-ingest command for `corpus-v1`.
 - **Tests:**
   - Unit: chunker (heading splits, overlap, word limits, PDF page numbers).
@@ -138,7 +145,9 @@ uv run ruff format --check . && uv run ruff check . && uv run mypy app && uv run
   - Non-admin → 403.
 - **Metrics:** ingestion time for the full corpus; chunk count.
 
-### - [ ] T06: Access-filtered BM25 retrieval + leak matrix (retrieval layer)
+### - [x] T06: Access-filtered BM25 retrieval + leak matrix (retrieval layer)
+
+> **Done 2026-12-20.** `app/retrieval/access.py` (moved from `app/access.py`). See WORKLOG for the leak counts.
 
 > **Partly pulled forward (UI round after T04):** `app/access.py` (`allowed_acl_set_ids`) exists and backs `GET /api/documents`, with a document-level leak matrix over all 14 seeded users. The chunk-level filter, BM25 retriever and the tests below are still to do.
 
@@ -155,7 +164,9 @@ uv run ruff format --check . && uv run ruff check . && uv run mypy app && uv run
   - **Query robustness:** special characters and query-syntax strings in user input do not error and do not widen results.
 - **Metrics:** leak checks run (N) and leaks found; BM25 retrieval latency p50/p95 on the probe set.
 
-### - [ ] T07: Access-filtered vector retrieval
+### - [x] T07: Access-filtered vector retrieval
+
+> **Done 2026-12-20.** The live-provider test is `tests/integration/test_live_embeddings.py` (`-m live`, needs `GEMINI_API_KEY`); not yet run.
 
 - **Story:** As an employee, semantic search only ever considers chunks I am allowed to read.
 - **Scope:** query embedding (with the correct prefix); exact cosine search through `access.py`; top 50.
@@ -164,7 +175,9 @@ uv run ruff format --check . && uv run ruff check . && uv run mypy app && uv run
   - One integration test with the real configured embedding provider (Gemini or Ollama), marked and skipped in CI.
 - **Metrics:** leak checks (N) and leaks; vector retrieval latency p50/p95.
 
-### - [ ] T08: Hybrid retrieval (RRF) + retrieval eval harness
+### - [x] T08: Hybrid retrieval (RRF) + retrieval eval harness
+
+> **Done 2026-12-20.** Smoke questions in `eval/smoke_questions.jsonl` (AI-drafted, not the benchmark). Recall is document-level (ARCHITECTURE section 12).
 
 - **Story:** As the evaluator, I can run vector-only, BM25-only, and hybrid retrieval and compute recall@10 for any question file.
 - **Scope:**
@@ -210,7 +223,7 @@ uv run ruff format --check . && uv run ruff check . && uv run mypy app && uv run
 > **Partly pulled forward (UI round after T04, extended 2026-12-20):** `GET /api/audit?limit=` and `GET /api/audit/verify` (auditor and admin, own tenant only) and the Audit Ledger page exist. Filters, cursor pagination and query events are still to do.
 
 - **Story:** As an auditor, I see who asked what, when, the answer, and the cited documents, for my tenant only.
-- **Scope:** `GET /api/audit` with filters and cursor pagination; audit page in `web/` (`/audit`).
+- **Scope:** `GET /api/audit` with filters and cursor pagination; audit page in `web/` (`/audit`). Also cursor pagination for `GET /api/admin/documents` (moved here from T05).
 - **Tests:**
   - An auditor in tenant A never sees tenant B rows.
   - Employee or admin → 403.
