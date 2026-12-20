@@ -193,7 +193,7 @@ def test_auditors_and_admins_can_verify_their_tenants_chain(
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
     report = response.json()
-    assert report["ok"] is True
+    assert report["verified"] is True
     assert report["first_bad_seq"] is None
     assert report["problem"] is None
     # The verified head is this tenant's newest event, and its count matches its position.

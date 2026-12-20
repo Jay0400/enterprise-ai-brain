@@ -48,6 +48,15 @@ export const ShieldIcon = (p: IconProps) => (
   </Svg>
 );
 
+export const PeopleIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="6" cy="5.5" r="2.2" />
+    <path d="M2.5 13c.4-2.2 1.8-3.5 3.5-3.5s3.1 1.3 3.5 3.5" />
+    <circle cx="11" cy="6" r="1.8" />
+    <path d="M10.5 9.6c1.5 0 2.6 1.1 3 3" />
+  </Svg>
+);
+
 export const LedgerIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M4 2.5h8v11H4zM6 5.5h4M6 8h4M6 10.5h2" />

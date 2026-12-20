@@ -20,23 +20,43 @@ export type DocumentItem = {
   mime_type: string;
   size_bytes: number;
   updated_at: string;
-  access: {
-    visibility: "tenant" | "groups";
-    groups: { slug: string; name: string }[];
-  };
+  access: { visibility: "tenant" | "groups"; groups: { slug: string; name: string }[] };
 };
 
 // GET /api/admin/documents adds how the document is indexed for search.
-export type AdminDocumentItem = DocumentItem & {
-  chunk_count: number;
-  ingested_at: string | null;
+export type AdminDocumentItem = DocumentItem & { chunk_count: number; ingested_at: string | null };
+
+export type GroupItem = { slug: string; name: string; kind: "department" | "project" };
+
+// GET /api/admin/groups (T10): with how many people and documents each group covers.
+export type AdminGroup = GroupItem & { id: number; members: number; documents: number };
+
+// GET /api/admin/users (T10).
+export type AdminUser = {
+  id: number;
+  email: string;
+  name: string;
+  role: Role;
+  is_active: boolean;
+  created_at: string;
+  groups: { slug: string; name: string }[];
 };
 
-export type GroupItem = {
-  slug: string;
-  name: string;
-  kind: "department" | "project";
+// POST /api/admin/acl/preview and the result of every access change (T10): the blast radius.
+export type DocRef = { id: string; title: string; chunks: number };
+export type UserImpact = { id: number; name: string; email: string; documents: DocRef[]; chunks: number };
+export type Impact = {
+  users_gaining: UserImpact[];
+  users_losing: UserImpact[];
+  documents_unlocked: DocRef[];
+  documents_revoked: DocRef[];
+  chunks_unlocked: number;
+  chunks_revoked: number;
+  unchanged: boolean;
 };
+
+// Cursor-paginated lists: pass next_cursor back as ?cursor= until it is null.
+export type Paged = { next_cursor: string | null };
 
 export type UploadResult = {
   document_id: string;
@@ -45,22 +65,39 @@ export type UploadResult = {
   embedding_model: string;
 };
 
+export type AuditQuery = {
+  question: string | null;
+  status: "answered" | "insufficient_evidence" | "error" | null;
+  answer: string | null;
+  retrieved_chunks: number;
+  cited_chunk_ids: number[];
+  cited_documents: { id: string; title: string | null }[]; // title null: document deleted since
+  model: string | null;
+  prompt_tokens: number | null;
+  completion_tokens: number | null;
+  timings_ms: Partial<Record<TimingStep, number>>;
+};
+
 export type AuditEvent = {
   id: number;
   chain_seq: number;
   row_hash: string; // hex SHA-256
   occurred_at: string;
   event_type: string;
+  request_id: string | null;
   user: { id: number; name: string; email: string } | null;
   details: Record<string, unknown>;
+  query: AuditQuery | null; // set for "query" events
 };
 
+// GET /api/audit/verify: the tenant's hash chain recomputed at checked_at.
 export type ChainReport = {
-  ok: boolean;
+  verified: boolean;
   rows: number;
   head_hash: string | null;
   first_bad_seq: number | null;
   problem: string | null;
+  checked_at: string;
 };
 
 export type Health = {
@@ -88,12 +125,9 @@ export type Citation = {
   rrf_score: number | null;
 };
 
-export type AbstainReason =
-  | "no_access"
-  | "no_candidates"
-  | "model_abstained"
-  | "no_valid_citations"
-  | "invalid_output";
+export type AbstainReason = "no_access" | "no_candidates" | "model_abstained" | "no_valid_citations" | "invalid_output";
+
+export type TimingStep = "access" | "bm25" | "embed" | "vector" | "fuse" | "fetch" | "retrieve" | "llm" | "total";
 
 export type QueryResponse = {
   status: "answered" | "insufficient_evidence";
@@ -109,20 +143,8 @@ export type QueryResponse = {
   // user asks (deliberately not per question: a per-question count would leak existence).
   excluded_by_access: number;
   rrf_k: number;
-  timings_ms: Partial<
-    Record<
-      | "access"
-      | "bm25"
-      | "embed"
-      | "vector"
-      | "fuse"
-      | "fetch"
-      | "retrieve"
-      | "llm"
-      | "total",
-      number
-    >
-  >;
+  // Measured per step; keys are absent for steps that did not run (e.g. no LLM call).
+  timings_ms: Partial<Record<TimingStep, number>>;
 };
 
 export type ApiError = {

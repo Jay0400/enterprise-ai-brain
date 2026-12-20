@@ -12,6 +12,7 @@ const ALL: readonly Role[] = ["employee", "admin", "auditor"];
 const NAV: { item: NavItem; roles: readonly Role[] }[] = [
   { item: { href: "/", label: "Search", icon: "search" }, roles: ALL },
   { item: { href: "/vault", label: "Document Vault", icon: "vault" }, roles: ALL },
+  { item: { href: "/people", label: "People & Groups", icon: "people" }, roles: ["admin"] },
   { item: { href: "/security", label: "Security & Canary Proof", icon: "shield" }, roles: ALL },
   { item: { href: "/audit", label: "Audit Ledger", icon: "ledger" }, roles: ["auditor", "admin"] },
 ];

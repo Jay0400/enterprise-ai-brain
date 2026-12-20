@@ -17,8 +17,9 @@ import {
   rowClass,
 } from "@/components/ui";
 import { apiGet, requireMe } from "@/lib/api";
-import type { AdminDocumentItem, DocumentItem, GroupItem } from "@/lib/types";
+import type { AdminDocumentItem, DocumentItem, GroupItem, Paged } from "@/lib/types";
 
+import { ManageAccess } from "./manage-access";
 import { UploadForm } from "./upload-form";
 
 export const metadata: Metadata = { title: "Document Vault" };
@@ -33,15 +34,16 @@ export default function VaultPage({ searchParams }: PageProps<"/vault">) {
 
 async function Vault({ searchParams }: { searchParams: PageProps<"/vault">["searchParams"] }) {
   const me = await requireMe();
-  const { view } = await searchParams;
+  const { view, cursor } = await searchParams;
   const companyView = me.role === "admin" && view === "company";
+  const page = typeof cursor === "string" ? `&cursor=${encodeURIComponent(cursor)}` : "";
 
   const readable = await apiGet<{ documents: DocumentItem[] }>("/api/documents");
   // Admin-only on the API: the whole company, to show who can read what and how it is indexed.
   const [all, groups] = companyView
     ? await Promise.all([
-        apiGet<{ documents: AdminDocumentItem[] }>("/api/admin/documents"),
-        apiGet<{ groups: GroupItem[] }>("/api/admin/groups"),
+        apiGet<{ documents: AdminDocumentItem[] } & Paged>(`/api/admin/documents?limit=100${page}`),
+        apiGet<{ groups: GroupItem[] }>("/api/admin/groups?limit=200"),
       ])
     : [null, null];
 
@@ -84,8 +86,8 @@ async function Vault({ searchParams }: { searchParams: PageProps<"/vault">["sear
         />
         <UploadForm csrfToken={me.csrf_token} tenantName={me.tenant.name} groups={groups.groups} />
         <Table
-          head={["Document", "Type", "Who can read it", "Indexed", "You"]}
-          widths={["auto", "72px", "240px", "96px", "104px"]}
+          head={["Document", "Type", "Who can read it", "Indexed", "You", ""]}
+          widths={["auto", "72px", "240px", "96px", "104px", "88px"]}
         >
           {all.documents.map((doc) => (
             <tr key={doc.id} className={rowClass}>
@@ -106,9 +108,29 @@ async function Vault({ searchParams }: { searchParams: PageProps<"/vault">["sear
               <td className={cellClass}>
                 {mine.has(doc.id) ? <Chip tone="accent">can read</Chip> : <Chip>no access</Chip>}
               </td>
+              <td className={`${cellClass} text-right`}>
+                <ManageAccess doc={doc} groups={groups.groups} csrfToken={me.csrf_token} />
+              </td>
             </tr>
           ))}
         </Table>
+        {(all.next_cursor || page) && (
+          <nav aria-label="Pages" className="mt-3 flex justify-end gap-3 text-[13px]">
+            {page && (
+              <Link href="/vault?view=company" className="text-muted hover:text-ink">
+                First page
+              </Link>
+            )}
+            {all.next_cursor && (
+              <Link
+                href={`/vault?view=company&cursor=${encodeURIComponent(all.next_cursor)}`}
+                className="text-accent hover:underline"
+              >
+                Next page
+              </Link>
+            )}
+          </nav>
+        )}
       </div>
     );
   }

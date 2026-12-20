@@ -7,6 +7,7 @@ import { useState, useSyncExternalStore } from "react";
 import {
   LedgerIcon,
   PanelIcon,
+  PeopleIcon,
   PlusIcon,
   SearchIcon,
   ShieldIcon,
@@ -19,6 +20,7 @@ import { SIDEBAR_COOKIE, type NavIcon, type NavItem, type StatusItem } from "./s
 const ICONS: Record<NavIcon, typeof SearchIcon> = {
   search: SearchIcon,
   vault: VaultIcon,
+  people: PeopleIcon,
   shield: ShieldIcon,
   ledger: LedgerIcon,
 };
