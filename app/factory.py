@@ -12,6 +12,7 @@ from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging, get_logger
 from app.core.middleware import RequestContextMiddleware
 from app.llm.ollama import OllamaClient
+from app.llm.registry import build_providers
 
 logger = get_logger("app")
 
@@ -20,13 +21,20 @@ def create_app(settings: Settings | None = None, ollama: OllamaClient | None = N
     settings = settings or load_settings()
     configure_logging(settings.log_level)
     engine = create_db_engine(settings)
-    ollama_client = ollama or OllamaClient.from_settings(settings)
+    # Fails fast at startup if the configured provider is missing its API key (Settings).
+    providers = build_providers(settings, ollama)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        logger.info("startup", app_env=settings.app_env)
+        logger.info(
+            "startup",
+            app_env=settings.app_env,
+            llm_provider=providers.chat.name,
+            llm_model=providers.chat.model,
+            embedding_provider=providers.embeddings.name,
+        )
         yield
-        ollama_client.close()
+        providers.close()
         engine.dispose()
         logger.info("shutdown")
 
@@ -39,7 +47,7 @@ def create_app(settings: Settings | None = None, ollama: OllamaClient | None = N
     )
     app.state.settings = settings
     app.state.engine = engine
-    app.state.ollama = ollama_client
+    app.state.providers = providers
     register_error_handlers(app)
     app.add_middleware(RequestContextMiddleware)
     app.include_router(health.router)

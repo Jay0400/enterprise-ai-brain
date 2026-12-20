@@ -244,10 +244,13 @@ def test_login_failures_and_successes_are_audited(
         ("auth.login_failed", {"reason": "inactive_user"}),
     ]
     with owner_engine.connect() as conn:
+        # Scoped to this test's tenant: other tests share the database.
         orphan_rows = conn.execute(
             text(
-                "SELECT count(*) FROM audit_log WHERE event_type LIKE 'auth.%' AND user_id IS NULL"
-            )
+                "SELECT count(*) FROM audit_log "
+                "WHERE tenant_id = :t AND event_type LIKE 'auth.%' AND user_id IS NULL"
+            ),
+            {"t": tenant.id},
         ).scalar_one()
     assert orphan_rows == 0  # unknown emails are logged, not audited (no tenant to file them under)
 

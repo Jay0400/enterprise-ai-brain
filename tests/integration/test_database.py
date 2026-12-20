@@ -18,7 +18,13 @@ def test_health_returns_200_when_database_is_up(
     with TestClient(app) as client:
         response = client.get("/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "db": "ok", "ollama": "ok"}
+    assert response.json() == {
+        "status": "ok",
+        "db": "ok",
+        "ollama": "ok",
+        "llm_provider": "ollama",
+        "embedding_provider": "ollama",
+    }
 
 
 def test_health_returns_503_when_only_ollama_is_down(
@@ -28,7 +34,13 @@ def test_health_returns_503_when_only_ollama_is_down(
     with TestClient(app) as client:
         response = client.get("/health")
     assert response.status_code == 503
-    assert response.json() == {"status": "unavailable", "db": "ok", "ollama": "unavailable"}
+    assert response.json() == {
+        "status": "unavailable",
+        "db": "ok",
+        "ollama": "unavailable",
+        "llm_provider": "ollama",
+        "embedding_provider": "ollama",
+    }
 
 
 def test_required_extensions_are_available(test_database_url: str) -> None:

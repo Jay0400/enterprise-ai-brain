@@ -173,11 +173,48 @@ def test_auditor_sees_only_their_own_tenants_events(app: FastAPI, manifest: Mani
     assert times == sorted(times, reverse=True)  # newest first
 
 
-@pytest.mark.parametrize("role", ["employee", "admin"])
-def test_audit_list_is_auditor_only(app: FastAPI, manifest: Manifest, role: str) -> None:
-    user = next(u for u in manifest.tenants[0].users if u.role == role)
+def test_audit_events_carry_their_chain_position(app: FastAPI, manifest: Manifest) -> None:
+    auditor = next(u for u in manifest.tenants[0].users if u.role == "auditor")
+    with _client(app, auditor.email) as client:
+        events = client.get("/api/audit").json()["events"]
+    seqs = [e["chain_seq"] for e in events]
+    assert seqs == sorted(seqs, reverse=True)
+    assert all(len(e["row_hash"]) == 64 for e in events)
+
+
+@pytest.mark.parametrize("role", ["auditor", "admin"])
+def test_auditors_and_admins_can_verify_their_tenants_chain(
+    app: FastAPI, manifest: Manifest, role: str
+) -> None:
+    user = next(u for u in manifest.tenants[1].users if u.role == role)
     with _client(app, user.email) as client:
-        assert client.get("/api/audit").status_code == 403
+        listed = client.get("/api/audit?limit=1").json()["events"]
+        response = client.get("/api/audit/verify")
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    report = response.json()
+    assert report["ok"] is True
+    assert report["first_bad_seq"] is None
+    assert report["problem"] is None
+    # The verified head is this tenant's newest event, and its count matches its position.
+    assert report["head_hash"] == listed[0]["row_hash"]
+    assert report["rows"] == listed[0]["chain_seq"]
+
+
+@pytest.mark.parametrize("path", ["/api/audit", "/api/audit/verify"])
+def test_the_ledger_is_closed_to_employees(app: FastAPI, manifest: Manifest, path: str) -> None:
+    user = next(u for u in manifest.tenants[0].users if u.role == "employee")
+    with _client(app, user.email) as client:
+        assert client.get(path).status_code == 403
+
+
+def test_admins_read_only_their_own_tenants_ledger(app: FastAPI, manifest: Manifest) -> None:
+    kestrel, brightwater = manifest.tenants[0], manifest.tenants[1]
+    _client(app, brightwater.users[0].email).close()
+    admin = next(u for u in kestrel.users if u.role == "admin")
+    with _client(app, admin.email) as client:
+        events = client.get("/api/audit").json()["events"]
+    assert {e["user"]["email"] for e in events if e["user"]} <= {u.email for u in kestrel.users}
 
 
 @pytest.mark.parametrize("limit", ["0", "201", "abc"])

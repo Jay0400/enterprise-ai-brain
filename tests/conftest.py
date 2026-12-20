@@ -18,8 +18,15 @@ class _TestEnv(BaseSettings):
 
 
 def build_settings(database_url: str, **overrides: Any) -> Settings:
-    """Settings for tests: never reads .env, so tests do not depend on a developer's local file."""
-    return Settings(_env_file=None, database_url=database_url, app_env="test", **overrides)
+    """Settings for tests: never reads .env, so tests do not depend on a developer's local file.
+
+    Providers default to Ollama (served by a fake client in tests), so an API key exported in
+    the developer's shell never sends test traffic to a cloud service.
+    """
+    defaults: dict[str, Any] = {"llm_provider": "ollama", "embedding_provider": "ollama"}
+    return Settings(
+        _env_file=None, database_url=database_url, app_env="test", **{**defaults, **overrides}
+    )
 
 
 def fake_ollama(handler: Callable[[httpx2.Request], httpx2.Response]) -> OllamaClient:

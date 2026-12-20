@@ -6,6 +6,9 @@ from pydantic import Field, SecretStr, ValidationError, field_validator, model_v
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 
+LLMProviderName = Literal["groq", "gemini", "ollama"]
+EmbeddingProviderName = Literal["gemini", "ollama"]
+
 
 class ConfigError(RuntimeError):
     """Raised when required settings are missing or invalid. Never contains setting values."""
@@ -26,6 +29,27 @@ class Settings(BaseSettings):
     # Secure by default; set SESSION_COOKIE_SECURE=false only for plain-HTTP local development.
     session_cookie_secure: bool = True
 
+    # Which services generate answers and embeddings (see docs/ARCHITECTURE.md section 2).
+    # Unset means: groq if GROQ_API_KEY is set, else gemini if GEMINI_API_KEY is set, else
+    # ollama. Embeddings: gemini if GEMINI_API_KEY is set, else ollama (Groq has no embeddings
+    # API). Vectors from different embedding providers are not comparable: changing
+    # EMBEDDING_PROVIDER means re-embedding every chunk.
+    llm_provider: LLMProviderName | None = None
+    embedding_provider: EmbeddingProviderName | None = None
+
+    groq_api_key: SecretStr | None = None
+    groq_base_url: str = "https://api.groq.com/openai/v1"
+    groq_chat_model: str = Field(default="openai/gpt-oss-20b", min_length=1)
+
+    gemini_api_key: SecretStr | None = None
+    gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
+    gemini_chat_model: str = Field(default="gemini-3.8-flash", min_length=1)
+    gemini_embed_model: str = Field(default="gemini-embedding-001", min_length=1)
+
+    cloud_connect_timeout_s: float = Field(default=5.0, gt=0, le=30)
+    cloud_embed_timeout_s: float = Field(default=20.0, gt=0, le=300)
+    cloud_chat_timeout_s: float = Field(default=60.0, gt=0, le=900)
+
     # Local models via Ollama (runs natively on the host; see docs/ARCHITECTURE.md).
     ollama_base_url: str = "http://127.0.0.1:11434"
     ollama_embed_model: str = Field(default="nomic-embed-text", min_length=1)
@@ -43,10 +67,42 @@ class Settings(BaseSettings):
             raise ValueError("must start with http:// or https://")
         return value.rstrip("/")
 
+    @field_validator("groq_base_url", "gemini_base_url")
+    @classmethod
+    def _must_be_https_url(cls, value: str) -> str:
+        # API keys travel in headers: never send them over plain HTTP.
+        if not value.startswith("https://"):
+            raise ValueError("must start with https://")
+        return value.rstrip("/")
+
+    @field_validator("groq_api_key", "gemini_api_key", mode="before")
+    @classmethod
+    def _blank_is_unset(cls, value: object) -> object:
+        # `GROQ_API_KEY=` in .env means "not set", not "an empty key".
+        return None if isinstance(value, str) and not value.strip() else value
+
     @field_validator("database_url")
     @classmethod
     def _must_use_psycopg_driver(cls, value: SecretStr) -> SecretStr:
         return _psycopg_url(value)
+
+    @model_validator(mode="after")
+    def _resolve_providers(self) -> Self:
+        if self.llm_provider is None:
+            self.llm_provider = (
+                "groq" if self.groq_api_key else "gemini" if self.gemini_api_key else "ollama"
+            )
+        if self.embedding_provider is None:
+            self.embedding_provider = "gemini" if self.gemini_api_key else "ollama"
+        if self.llm_provider == "groq" and self.groq_api_key is None:
+            raise ValueError("LLM_PROVIDER=groq needs GROQ_API_KEY")
+        if "gemini" in (self.llm_provider, self.embedding_provider) and self.gemini_api_key is None:
+            raise ValueError("LLM_PROVIDER or EMBEDDING_PROVIDER=gemini needs GEMINI_API_KEY")
+        return self
+
+    @property
+    def uses_ollama(self) -> bool:
+        return "ollama" in (self.llm_provider, self.embedding_provider)
 
 
 OWNER_ROLE = "brain_owner"
@@ -112,9 +168,13 @@ def _load[T: BaseSettings](cls: type[T], env_file: str | None) -> T:
     try:
         return cls(_env_file=env_file)
     except ValidationError as exc:
+        # Field errors name the field only (their messages can echo the value). Model-level
+        # errors come from our own validators, whose messages never contain values.
         problems = sorted(
             {
-                f"{'.'.join(str(p) for p in err['loc']).upper() or 'SETTINGS'} ({err['type']})"
+                f"{'.'.join(str(p) for p in err['loc']).upper()} ({err['type']})"
+                if err["loc"]
+                else err["msg"].removeprefix("Value error, ")
                 for err in exc.errors()
             }
         )

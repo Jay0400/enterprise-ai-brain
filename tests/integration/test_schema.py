@@ -16,7 +16,7 @@ from tests.integration.conftest import TestDatabase
 pytestmark = pytest.mark.integration
 
 ZERO_VECTOR = "[" + ",".join(["0"] * 768) + "]"
-HEAD = "0002"
+HEAD = "0003"
 APP_TABLES = {
     "tenants",
     "users",
