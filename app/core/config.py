@@ -43,7 +43,7 @@ class Settings(BaseSettings):
 
     gemini_api_key: SecretStr | None = None
     gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
-    gemini_chat_model: str = Field(default="gemini-3.8-flash", min_length=1)
+    gemini_chat_model: str = Field(default="gemini-3.5-flash-lite", min_length=1)
     gemini_embed_model: str = Field(default="gemini-embedding-001", min_length=1)
 
     cloud_connect_timeout_s: float = Field(default=5.0, gt=0, le=30)

@@ -5,14 +5,14 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.api import audit, auth, documents, health
+from app.api import audit, auth, documents, health, query
 from app.core.config import Settings, load_settings
 from app.core.db import create_db_engine
 from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging, get_logger
 from app.core.middleware import RequestContextMiddleware
 from app.llm.ollama import OllamaClient
-from app.llm.provider import EmbeddingProvider
+from app.llm.provider import ChatProvider, EmbeddingProvider
 from app.llm.registry import build_providers
 
 logger = get_logger("app")
@@ -22,8 +22,10 @@ def create_app(
     settings: Settings | None = None,
     ollama: OllamaClient | None = None,
     embeddings: EmbeddingProvider | None = None,
+    chat: ChatProvider | None = None,
 ) -> FastAPI:
-    """`ollama` and `embeddings` let tests inject fakes; production builds both from settings."""
+    """`ollama`, `embeddings` and `chat` let tests inject fakes; production builds them from
+    settings."""
     settings = settings or load_settings()
     configure_logging(settings.log_level)
     engine = create_db_engine(settings)
@@ -32,6 +34,9 @@ def create_app(
     if embeddings is not None:
         providers.embeddings.close()
         providers.embeddings = embeddings
+    if chat is not None:
+        providers.chat.close()
+        providers.chat = chat
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -64,4 +69,5 @@ def create_app(
     app.include_router(auth.router)
     app.include_router(documents.router)
     app.include_router(audit.router)
+    app.include_router(query.router)
     return app

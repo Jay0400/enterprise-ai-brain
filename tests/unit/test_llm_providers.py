@@ -143,7 +143,7 @@ def test_gemini_chat_maps_system_prompt_and_schema() -> None:
                     {"content": {"parts": [{"text": '{"answer":'}, {"text": ' "25"}'}]}}
                 ],
                 "usageMetadata": {"promptTokenCount": 80, "candidatesTokenCount": 7},
-                "modelVersion": "gemini-3.8-flash",
+                "modelVersion": "gemini-3.5-flash-lite",
             },
         )
     )
@@ -151,7 +151,7 @@ def test_gemini_chat_maps_system_prompt_and_schema() -> None:
     result = chat.chat(MESSAGES, json_schema=SCHEMA)
 
     request = recorder.requests[0]
-    assert request.url.path.endswith("/models/gemini-3.8-flash:generateContent")
+    assert request.url.path.endswith("/models/gemini-3.5-flash-lite:generateContent")
     assert request.headers["x-goog-api-key"] == KEY
     assert KEY not in str(request.url)  # never in the URL
     body = recorder.body()

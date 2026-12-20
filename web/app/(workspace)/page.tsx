@@ -36,6 +36,7 @@ async function Search() {
 
   return (
     <SearchWorkspace
+      csrfToken={me.csrf_token}
       firstName={me.name.split(" ")[0] ?? me.name}
       tenantName={me.tenant.name}
       readable={documents.length}

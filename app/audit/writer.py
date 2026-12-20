@@ -15,6 +15,7 @@ _INSERT = text(
     """
     INSERT INTO audit_log (tenant_id, user_id, event_type, request_id, details)
     VALUES (:tenant_id, :user_id, :event_type, :request_id, CAST(:details AS jsonb))
+    RETURNING id
     """
 )
 
@@ -27,8 +28,8 @@ def _insert(
     user_id: int | None,
     request_id: str | None,
     details: dict[str, Any] | None,
-) -> None:
-    conn.execute(
+) -> int:
+    row_id: int = conn.execute(
         _INSERT,
         {
             "tenant_id": tenant_id,
@@ -37,7 +38,8 @@ def _insert(
             "request_id": request_id,
             "details": json.dumps(details or {}),
         },
-    )
+    ).scalar_one()
+    return row_id
 
 
 def record_auth_event(
@@ -79,3 +81,62 @@ def record_document_event(
         request_id=request_id,
         details=details,
     )
+
+
+QueryStatus = Literal["answered", "insufficient_evidence", "error"]
+
+_INSERT_QUERY = text(
+    """
+    INSERT INTO audit_log (
+        tenant_id, user_id, event_type, request_id, question, status, answer,
+        retrieved_chunk_ids, cited_chunk_ids, timings_ms, prompt_tokens, completion_tokens,
+        model, details
+    )
+    VALUES (
+        :tenant_id, :user_id, 'query', :request_id, :question, :status, :answer,
+        CAST(:retrieved AS bigint[]), CAST(:cited AS bigint[]), CAST(:timings AS jsonb),
+        :prompt_tokens, :completion_tokens, :model, CAST(:details AS jsonb)
+    )
+    RETURNING id
+    """
+)
+
+
+def record_query_event(
+    conn: Connection,
+    *,
+    tenant_id: int,
+    user_id: int,
+    request_id: str | None,
+    question: str,
+    status: QueryStatus,
+    answer: str | None,
+    retrieved_chunk_ids: list[int],
+    cited_chunk_ids: list[int],
+    timings_ms: dict[str, float],
+    prompt_tokens: int | None,
+    completion_tokens: int | None,
+    model: str | None,
+    details: dict[str, Any],
+) -> int:
+    """Append one question with its outcome and return the row id. The question and answer
+    live here (auditors must see who asked what) and never in the logs."""
+    row_id: int = conn.execute(
+        _INSERT_QUERY,
+        {
+            "tenant_id": tenant_id,
+            "user_id": user_id,
+            "request_id": request_id,
+            "question": question,
+            "status": status,
+            "answer": answer,
+            "retrieved": retrieved_chunk_ids,
+            "cited": cited_chunk_ids,
+            "timings": json.dumps(timings_ms),
+            "prompt_tokens": prompt_tokens,
+            "completion_tokens": completion_tokens,
+            "model": model,
+            "details": json.dumps(details),
+        },
+    ).scalar_one()
+    return row_id

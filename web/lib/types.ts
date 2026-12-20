@@ -20,13 +20,23 @@ export type DocumentItem = {
   mime_type: string;
   size_bytes: number;
   updated_at: string;
-  access: { visibility: "tenant" | "groups"; groups: { slug: string; name: string }[] };
+  access: {
+    visibility: "tenant" | "groups";
+    groups: { slug: string; name: string }[];
+  };
 };
 
 // GET /api/admin/documents adds how the document is indexed for search.
-export type AdminDocumentItem = DocumentItem & { chunk_count: number; ingested_at: string | null };
+export type AdminDocumentItem = DocumentItem & {
+  chunk_count: number;
+  ingested_at: string | null;
+};
 
-export type GroupItem = { slug: string; name: string; kind: "department" | "project" };
+export type GroupItem = {
+  slug: string;
+  name: string;
+  kind: "department" | "project";
+};
 
 export type UploadResult = {
   document_id: string;
@@ -61,17 +71,58 @@ export type Health = {
   embedding_provider: string;
 };
 
-// POST /api/query (T09). Not implemented by the API yet: the Search page renders its
-// Answer Receipt from this shape once it is.
-export type Citation = { chunk_id: number; document_id: string; title: string; snippet: string };
+// POST /api/query (T09): a cited answer, or an abstention, plus what the receipt shows.
+export type Citation = {
+  n: number; // the [n] used in the answer text
+  chunk_id: number;
+  document_id: string;
+  title: string;
+  heading_path: string;
+  page: number | null;
+  char_start: number; // the passage is source[char_start:char_end]
+  char_end: number;
+  text: string;
+  highlights: [number, number][]; // source offsets of the question's words
+  bm25_rank: number | null;
+  vector_rank: number | null;
+  rrf_score: number | null;
+};
+
+export type AbstainReason =
+  | "no_access"
+  | "no_candidates"
+  | "model_abstained"
+  | "no_valid_citations"
+  | "invalid_output";
+
 export type QueryResponse = {
-  status: "answered" | "not_enough_evidence";
+  status: "answered" | "insufficient_evidence";
   answer: string | null;
   citations: Citation[];
-  request_id: string;
-  timings_ms: { retrieve?: number; generate?: number; total?: number };
-  // Chunks the access filter removed before ranking, so the model never saw them.
-  excluded_by_access?: number;
+  abstain_reason: AbstainReason | null;
+  request_id: string | null;
+  audit_id: number;
+  model: string | null; // "provider/model"; null when the model was not called
+  retrieved: number; // chunks after fusion (top 10)
+  passages: number; // chunks the model saw
+  // Company-wide chunks the access filter removes before ranking, for every question this
+  // user asks (deliberately not per question: a per-question count would leak existence).
+  excluded_by_access: number;
+  rrf_k: number;
+  timings_ms: Partial<
+    Record<
+      | "access"
+      | "bm25"
+      | "embed"
+      | "vector"
+      | "fuse"
+      | "fetch"
+      | "retrieve"
+      | "llm"
+      | "total",
+      number
+    >
+  >;
 };
 
 export type ApiError = {
