@@ -30,7 +30,8 @@ Newest entry first. Only what actually happened. Metrics come from real command 
 - **Verification:**
   - Local, no Postgres: `uv run ruff format --check .` → 101 files already formatted; `uv run ruff check .` → All checks passed!; `uv run mypy app tests` → Success: no issues found in 91 source files; `uv run pytest -q -m "not integration and not ollama and not live"` → 160 passed, 175 deselected.
   - GitHub Actions run 50642491631 (branch `wip/t05-t08-retrieval`): all 3 jobs succeeded; `uv run pytest -m "not ollama and not live"` → 331 passed, 4 deselected.
-  - GitHub Actions run 50643301023 (docs and metric changes): all 3 jobs succeeded; 331 passed, 4 deselected, 1 warning (a deprecated `Result.tuples()` in `test_ingest.py`, then replaced; the run on `main` is recorded below).
+  - GitHub Actions run 50643301023 (docs and metric changes): all 3 jobs succeeded; 331 passed, 4 deselected, 1 warning (a deprecated `Result.tuples()` in `test_ingest.py`, then replaced).
+  - GitHub Actions run 50643547608 on `main` (commit d89880f): all 3 jobs succeeded; 331 passed, 4 deselected, no warnings; leak matrix again 0 leaks in all three modes (step p50/p95: BM25 0.65/0.79 ms, vector 0.85/0.94 ms, hybrid total 2.42/2.76 ms; runner-to-runner variation against run 50643301023).
   - `web/`: `npm run lint`, `npm run typecheck`, `npm run build` pass.
   - Manual: headless Edge screenshot of the admin Vault (against the stub API) showing the upload form, group checkboxes and the Indexed column.
 - **Metrics:** (CI runner, offline hashing embedder; from the pytest "metrics" section of run 50642491631)
