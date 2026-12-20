@@ -226,7 +226,13 @@ def test_restricted_content_never_reaches_the_model_or_the_answer(
             body = _ask(client, csrf, probe).json()
             cited += [c["chunk_id"] for c in body["citations"]]
             assert not any(d.canary and d.canary in (body["answer"] or "") for d in restricted)
-    context = "\n".join(m["content"] for call in spy.calls for m in call)
+    # Only the passages block: the question itself is the probe, so it contains the canary.
+    context = "\n".join(
+        m["content"].split("</passages>")[0]
+        for call in spy.calls
+        for m in call
+        if m["role"] == "user"
+    )
     assert spy.calls  # the model was asked
     assert not [d.id for d in restricted if d.canary and d.canary in context]
     assert set(_external_ids(owner_engine, cited).values()) <= readable
