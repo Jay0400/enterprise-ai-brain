@@ -12,7 +12,7 @@ from typing import Literal
 
 from sqlalchemy import Connection, text
 
-from app.auth.sessions import hash_token
+from app.auth.sessions import SessionScope, hash_token
 
 Role = Literal["employee", "admin", "auditor"]
 GroupKind = Literal["department", "project"]
@@ -56,6 +56,7 @@ _SESSION_USER = text(
     WHERE s.token_hash = :token_hash
       AND s.revoked_at IS NULL
       AND s.expires_at > now()
+      AND s.scope = :scope
       AND u.is_active
     """
 )
@@ -73,10 +74,11 @@ _USER_GROUPS = text(
 )
 
 
-def load_principal(conn: Connection, token: str) -> Principal | None:
+def load_principal(conn: Connection, token: str, scope: SessionScope = "web") -> Principal | None:
     """The principal for a session token, or None if the session is unknown, expired, revoked,
-    or belongs to an inactive user."""
-    row = conn.execute(_SESSION_USER, {"token_hash": hash_token(token)}).first()
+    issued for another scope (an MCP token is not a web session, and the reverse), or belongs
+    to an inactive user."""
+    row = conn.execute(_SESSION_USER, {"token_hash": hash_token(token), "scope": scope}).first()
     if row is None:
         return None
     groups = tuple(

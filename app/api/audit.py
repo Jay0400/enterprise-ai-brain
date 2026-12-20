@@ -40,7 +40,7 @@ class CitedDocumentOut(BaseModel):
 
 class QueryRecordOut(BaseModel):
     question: str | None
-    status: str | None  # answered | insufficient_evidence | error
+    status: str | None  # answered | insufficient_evidence | searched | error
     answer: str | None
     retrieved_chunks: int
     cited_chunk_ids: list[int]

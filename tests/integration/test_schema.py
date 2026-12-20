@@ -251,6 +251,45 @@ def test_downgrade_of_0005_keeps_group_change_audit_rows(empty_database: TestDat
         engine.dispose()
 
 
+def test_session_scope_is_checked_and_downgrade_drops_mcp_sessions(
+    empty_database: TestDatabase,
+) -> None:
+    owner = empty_database.owner_url
+    migrate(owner)
+    engine = create_engine(owner)
+    insert = (
+        "INSERT INTO sessions (token_hash, user_id, csrf_token, expires_at, scope) "
+        "VALUES (:h, :u, 'c', now() + interval '1 hour', :scope)"
+    )
+    try:
+        with engine.begin() as conn:
+            user_id = _user(conn, _tenant(conn))
+            for scope in ("web", "mcp"):
+                conn.execute(
+                    text(insert),
+                    {"h": hashlib.sha256(scope.encode()).digest(), "u": user_id, "scope": scope},
+                )
+            default = conn.execute(
+                text(
+                    "INSERT INTO sessions (token_hash, user_id, csrf_token, expires_at) "
+                    "VALUES (:h, :u, 'c', now()) RETURNING scope"
+                ),
+                {"h": hashlib.sha256(b"default").digest(), "u": user_id},
+            ).scalar_one()
+        assert default == "web"
+        exc = _fails(engine, insert, IntegrityError, h=b"x" * 32, u=user_id, scope="admin")
+        assert "sessions_scope_check" in str(exc)
+
+        downgrade(owner, "0004")
+        with engine.connect() as conn:
+            left = conn.execute(text("SELECT count(*) FROM sessions")).scalar_one()
+        assert left == 2  # the web session and the default one; the MCP session is gone
+        migrate(owner)
+        assert current_revision(owner) == HEAD
+    finally:
+        engine.dispose()
+
+
 def test_chunk_spans_and_model_are_checked(owner_engine: Engine) -> None:
     with owner_engine.begin() as conn:
         tenant_id = _tenant(conn)

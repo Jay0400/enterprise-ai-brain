@@ -67,7 +67,7 @@ export type UploadResult = {
 
 export type AuditQuery = {
   question: string | null;
-  status: "answered" | "insufficient_evidence" | "error" | null;
+  status: "answered" | "insufficient_evidence" | "searched" | "error" | null;
   answer: string | null;
   retrieved_chunks: number;
   cited_chunk_ids: number[];

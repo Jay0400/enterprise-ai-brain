@@ -10,10 +10,13 @@ import hashlib
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Literal
 
 from sqlalchemy import Connection, text
 
 SESSION_COOKIE = "brain_session"
+# Where a session may be used (migration 0005): the web API, or the MCP server.
+SessionScope = Literal["web", "mcp"]
 CSRF_HEADER = "X-CSRF-Token"
 
 
@@ -29,14 +32,17 @@ class NewSession:
     expires_at: datetime
 
 
-def create_session(conn: Connection, user_id: int, ttl: timedelta) -> NewSession:
+def create_session(
+    conn: Connection, user_id: int, ttl: timedelta, scope: SessionScope = "web"
+) -> NewSession:
+    """`scope="web"` is the browser cookie; `"mcp"` is a token for the MCP server only."""
     token = secrets.token_urlsafe(32)
     csrf_token = secrets.token_urlsafe(32)
     expires_at = conn.execute(
         text(
             """
-            INSERT INTO sessions (token_hash, user_id, csrf_token, expires_at)
-            VALUES (:token_hash, :user_id, :csrf_token, now() + :ttl)
+            INSERT INTO sessions (token_hash, user_id, csrf_token, expires_at, scope)
+            VALUES (:token_hash, :user_id, :csrf_token, now() + :ttl, :scope)
             RETURNING expires_at
             """
         ),
@@ -45,6 +51,7 @@ def create_session(conn: Connection, user_id: int, ttl: timedelta) -> NewSession
             "user_id": user_id,
             "csrf_token": csrf_token,
             "ttl": ttl,
+            "scope": scope,
         },
     ).scalar_one()
     return NewSession(token=token, csrf_token=csrf_token, expires_at=expires_at)

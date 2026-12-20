@@ -1,4 +1,9 @@
-"""Login, logout and the current user (`/api/auth/login`, `/api/auth/logout`, `/api/me`)."""
+"""Login, logout, the current user and MCP tokens.
+
+`/api/auth/login`, `/api/auth/logout`, `/api/me`, and `/api/auth/mcp-token` (GET status,
+POST issue, DELETE revoke): a token for the stdio MCP server (`app.mcp_server`), scoped so it
+is never accepted as a web session.
+"""
 
 from __future__ import annotations
 
@@ -12,6 +17,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, StringConstraints
 from sqlalchemy import Connection, text
 
+from app import mcp_server
 from app.audit.writer import record_auth_event
 from app.auth.deps import CurrentUser, NotAuthenticatedError, get_engine
 from app.auth.passwords import hash_password, needs_rehash, verify_password
@@ -216,3 +222,90 @@ def me(principal: CurrentUser, response: Response) -> MeResponse:
         csrf_token=principal.csrf_token,
         session_expires_at=principal.session_expires_at,
     )
+
+
+class McpTokenStatus(BaseModel):
+    active: bool
+    expires_at: datetime | None
+    command: str
+    token_env: str
+
+
+class McpTokenOut(BaseModel):
+    token: str  # shown once; only its hash is stored
+    expires_at: datetime
+    command: str
+    token_env: str
+
+
+_ACTIVE_MCP = text(
+    """
+    SELECT max(expires_at) FROM sessions
+    WHERE user_id = :user_id AND scope = 'mcp' AND revoked_at IS NULL AND expires_at > now()
+    """
+)
+_REVOKE_MCP = text(
+    """
+    UPDATE sessions SET revoked_at = now()
+    WHERE user_id = :user_id AND scope = 'mcp' AND revoked_at IS NULL
+    """
+)
+
+
+@router.get("/auth/mcp-token", response_model=McpTokenStatus)
+def mcp_token_status(
+    principal: CurrentUser, request: Request, response: Response
+) -> McpTokenStatus:
+    response.headers["Cache-Control"] = "no-store"
+    with get_engine(request).connect() as conn:
+        expires_at = conn.execute(_ACTIVE_MCP, {"user_id": principal.user_id}).scalar_one()
+    return McpTokenStatus(
+        active=expires_at is not None,
+        expires_at=expires_at,
+        command=mcp_server.COMMAND,
+        token_env=mcp_server.TOKEN_ENV,
+    )
+
+
+@router.post("/auth/mcp-token", response_model=McpTokenOut, status_code=201)
+def issue_mcp_token(principal: CurrentUser, request: Request, response: Response) -> McpTokenOut:
+    """A new MCP token for the signed-in user (any role). It replaces the user's previous MCP
+    token, carries the same permissions as the user (checked again on every tool call) and
+    expires with the normal session lifetime."""
+    ttl = timedelta(minutes=_settings(request).session_ttl_minutes)
+    with get_engine(request).begin() as conn:
+        conn.execute(_REVOKE_MCP, {"user_id": principal.user_id})
+        session = create_session(conn, principal.user_id, ttl, scope="mcp")
+        record_auth_event(
+            conn,
+            event_type="auth.login_success",
+            tenant_id=principal.tenant_id,
+            user_id=principal.user_id,
+            request_id=_request_id(request),
+            details={"channel": "mcp", "token_issued": True},
+        )
+    logger.info("mcp_token_issued", user_id=principal.user_id, tenant_id=principal.tenant_id)
+    response.headers["Cache-Control"] = "no-store"
+    return McpTokenOut(
+        token=session.token,
+        expires_at=session.expires_at,
+        command=mcp_server.COMMAND,
+        token_env=mcp_server.TOKEN_ENV,
+    )
+
+
+@router.delete("/auth/mcp-token", status_code=204)
+def revoke_mcp_token(principal: CurrentUser, request: Request) -> Response:
+    with get_engine(request).begin() as conn:
+        revoked = conn.execute(_REVOKE_MCP, {"user_id": principal.user_id}).rowcount
+        if revoked:
+            record_auth_event(
+                conn,
+                event_type="auth.logout",
+                tenant_id=principal.tenant_id,
+                user_id=principal.user_id,
+                request_id=_request_id(request),
+                details={"channel": "mcp", "revoked": revoked},
+            )
+    logger.info("mcp_token_revoked", user_id=principal.user_id, revoked=revoked)
+    return Response(status_code=204)

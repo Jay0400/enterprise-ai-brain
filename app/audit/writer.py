@@ -110,7 +110,8 @@ def record_admin_event(
     )
 
 
-QueryStatus = Literal["answered", "insufficient_evidence", "error"]
+# "searched": a search without an answer (the MCP tool returns passages, not an answer).
+QueryStatus = Literal["answered", "insufficient_evidence", "searched", "error"]
 
 _INSERT_QUERY = text(
     """
