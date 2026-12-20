@@ -57,12 +57,15 @@ class RequestContextMiddleware:
             response = error_response(500, "internal_error", "Internal server error.", request_id)
             await response(scope, receive, send_with_request_id)
         finally:
-            # Path only: query strings may contain personal data.
+            # Path only: query strings may contain personal data. Who: IDs only, never email.
+            principal = scope["state"].get("principal")
             logger.info(
                 "request",
                 method=scope.get("method"),
                 path=scope.get("path"),
                 status=status_code,
                 duration_ms=round((time.perf_counter() - start) * 1000, 1),
+                user_id=getattr(principal, "user_id", None),
+                tenant_id=getattr(principal, "tenant_id", None),
             )
             structlog.contextvars.clear_contextvars()

@@ -4,7 +4,7 @@ from app.eval.model_spike import FIXTURES, SpikePrompt, build_user_message, scor
 
 
 def _prompt(**overrides: object) -> SpikePrompt:
-    base = {
+    base: dict[str, object] = {
         "id": "t",
         "question": "How many leave days?",
         "chunks": [

@@ -21,6 +21,11 @@ class Settings(BaseSettings):
     db_connect_timeout_s: int = Field(default=3, ge=1, le=30)
     db_statement_timeout_ms: int = Field(default=5000, ge=100, le=60000)
 
+    # Server-side sessions (see docs/ARCHITECTURE.md section 8).
+    session_ttl_minutes: int = Field(default=480, ge=5, le=7 * 24 * 60)
+    # Secure by default; set SESSION_COOKIE_SECURE=false only for plain-HTTP local development.
+    session_cookie_secure: bool = True
+
     # Local models via Ollama (runs natively on the host; see docs/ARCHITECTURE.md).
     ollama_base_url: str = "http://127.0.0.1:11434"
     ollama_embed_model: str = Field(default="nomic-embed-text", min_length=1)

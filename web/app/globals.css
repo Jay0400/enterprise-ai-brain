@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens: a light, editorial engineering workbench.
+ * Flat surfaces separated by 1px hairlines; no shadows, gradients or dark mode.
+ */
+@theme {
+  --color-canvas: #f4f4f1; /* page background, warm off-white */
+  --color-panel: #ffffff; /* panels and bars */
+  --color-ink: #0d0d0c; /* primary text and primary actions */
+  --color-muted: #5a5a56; /* labels and secondary text */
+  --color-hairline: #e2e2dc; /* every border */
+  --color-wash: #eeeeea; /* hover and selected rows */
+  --color-alert: #8a2b1d; /* error text: quiet, not red-alarm */
+  --color-alert-wash: #f7ece9;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, "Cascadia Mono", monospace;
+
+  --radius-sm: 3px;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+
+  body {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv11", "ss01";
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background: var(--color-ink);
+    color: var(--color-panel);
+  }
+
+  /* One focus style everywhere: a crisp 1px ink ring, visible on keyboard focus only. */
+  :focus-visible {
+    outline: 1px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+}

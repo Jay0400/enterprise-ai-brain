@@ -16,6 +16,7 @@ from tests.integration.conftest import TestDatabase
 pytestmark = pytest.mark.integration
 
 ZERO_VECTOR = "[" + ",".join(["0"] * 768) + "]"
+HEAD = "0002"
 APP_TABLES = {
     "tenants",
     "users",
@@ -152,7 +153,7 @@ def test_migrations_upgrade_downgrade_and_upgrade_again(empty_database: TestData
     owner = empty_database.owner_url
 
     migrate(owner)
-    assert current_revision(owner) == "0001"
+    assert current_revision(owner) == HEAD
     assert _tables(owner) == APP_TABLES | {"alembic_version"}
 
     downgrade(owner)
@@ -160,8 +161,52 @@ def test_migrations_upgrade_downgrade_and_upgrade_again(empty_database: TestData
     assert _tables(owner) == {"alembic_version"}
 
     migrate(owner)
-    assert current_revision(owner) == "0001"
+    assert current_revision(owner) == HEAD
     assert _tables(owner) == APP_TABLES | {"alembic_version"}
+
+
+def test_auth_events_survive_a_downgrade_of_0002(empty_database: TestDatabase) -> None:
+    """Audit rows can never be deleted, so 0002's downgrade must work with auth rows present."""
+    owner = empty_database.owner_url
+    migrate(owner)
+    engine = create_engine(owner)
+    try:
+        with engine.begin() as conn:
+            tenant_id = _tenant(conn)
+            conn.execute(
+                text("INSERT INTO audit_log (tenant_id, event_type) VALUES (:t, 'auth.logout')"),
+                {"t": tenant_id},
+            )
+        downgrade(owner, "0001")
+        assert current_revision(owner) == "0001"
+        exc = _fails(
+            engine,
+            "INSERT INTO audit_log (tenant_id, event_type) VALUES (:t, 'auth.logout')",
+            IntegrityError,
+            t=tenant_id,
+        )
+        assert _sqlstate(exc) == "23514"  # new auth rows are blocked again
+        with engine.connect() as conn:
+            kept = conn.execute(
+                text("SELECT count(*) FROM audit_log WHERE event_type = 'auth.logout'")
+            ).scalar_one()
+        assert kept == 1
+        migrate(owner)
+        assert current_revision(owner) == HEAD
+    finally:
+        engine.dispose()
+
+
+def test_unknown_audit_event_types_are_rejected(owner_engine: Engine) -> None:
+    with owner_engine.begin() as conn:
+        tenant_id = _tenant(conn)
+    exc = _fails(
+        owner_engine,
+        "INSERT INTO audit_log (tenant_id, event_type) VALUES (:t, 'auth.password_reset')",
+        IntegrityError,
+        t=tenant_id,
+    )
+    assert _sqlstate(exc) == "23514"
 
 
 def test_tables_are_owned_by_the_owner_role(owner_engine: Engine) -> None:

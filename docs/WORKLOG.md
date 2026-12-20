@@ -4,6 +4,63 @@ Newest entry first. Only what actually happened. Metrics come from real command 
 
 ---
 
+### 2026-12-20: [T04] Login, sessions, roles + Next.js frontend
+
+- **Status:** Done locally (GitHub CI result to be recorded after push)
+- **Built:**
+  - **Auth API:** `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/me`.
+    - Server-side sessions: a random token in an HttpOnly, SameSite=Lax cookie; only its SHA-256 is stored. Secure flag comes from `SESSION_COOKIE_SECURE`; lifetime 8 hours.
+    - Argon2id verification, with automatic rehash of outdated hashes. Unknown emails run a dummy hash so timing does not reveal them.
+  - **Dependencies:**
+    - `get_current_user` loads the principal (session → active user → tenant → groups) from the database on every request, and checks `X-CSRF-Token` on every POST/PUT/PATCH/DELETE.
+    - `require_role("employee" | "admin" | "auditor", ...)` guards routes.
+  - **Audit:** migration `0002` lets `audit_log` record `auth.login_success`, `auth.login_failed` (known accounts, with a reason) and `auth.logout`, written by `brain_app` through `app/audit/writer.py`. Access logs now carry `user_id` and `tenant_id`.
+  - **Frontend (`web/`):** Next.js 16.5.3 App Router + TypeScript + Tailwind 4 that proxies `/api/*` to FastAPI.
+    - `/login`, with a "Seeded demo accounts" drawer in dev only.
+    - Workspace shell: 48 px hairline bar, tenant pill, role in mono, role-based tabs, Sign out.
+    - Pages `/`, `/documents` (admin) and `/audit` (auditor), whose not-yet-built features are labelled with their task IDs.
+- **Tech used:** FastAPI, SQLAlchemy, argon2-cffi, Alembic, pytest; Next.js 16.5.3, React 19.3.1, Tailwind CSS 4.3.3, TypeScript 5.9.3, ESLint 10, Node 24.1; `next/font` (Inter, JetBrains Mono).
+- **Decisions:**
+  - **Next.js frontend instead of Jinja2 + HTMX,** at the user's request. A same-origin `/api/*` rewrite keeps the HttpOnly cookie and CSRF model unchanged, with no CORS. ARCHITECTURE D7, the stack table, the diagram and section 8, plus TASKS T04/T05/T09/T10/T11, were updated. Rejected: a separate SPA origin (needs CORS and cross-site cookies).
+  - **CSRF inside `get_current_user`,** so new state-changing endpoints are protected by default. Login has no session yet, so it accepts only `application/json` (415 otherwise), which a cross-site form cannot send.
+  - **Role names stay `employee | admin | auditor`.** The request said "member", but the schema and the frozen corpus use `employee`, and renaming would break the corpus checksums.
+  - **Unknown-email failures are logged, not audited:** an audit row needs a tenant, and the email itself (personal data) is never logged.
+  - **Kept the scaffold's Cache Components.** Session reads sit behind `<Suspense>` as the bundled Next 16 guide requires. `/api/me` is not cached, so access changes show on the next request.
+  - **Role-gated pages return 404 (not 403).** With partial prerendering the HTTP status is 200 and the body is the not-found page; the API is the real enforcement.
+  - **Ports:** `next dev` runs on 3100 because 3000 is used by another Docker project on this machine.
+- **Problems:**
+  - Putting `web/node_modules` on D: failed. npm replaced the directory junction with a real folder. After moving the folder and re-creating the junction, Node needed the target to be named `node_modules`, and then Turbopack refused to build ("files outside of the workspace root are not compiled"). Reverted to the standard layout: 444 MB, 22,119 files in `web/node_modules` on C:, inside the OneDrive folder.
+  - Port 3000 was already used by Docker (`com.docker.backend.exe`), so the first dev-server start failed with `EADDRINUSE`. Moved to 3100.
+  - A failing test printed the test database URLs with role passwords, because `TestDatabase`'s default repr included them. The URL fields are now `repr=False`.
+  - The access-log user binding first used `structlog` contextvars inside a sync dependency. Those are lost when FastAPI runs the dependency in a worker thread, so the middleware now reads the principal from request state.
+  - Docker Desktop and Ollama were not running after a restart; both were started.
+  - Ruff: `N818` (exception names need an `Error` suffix), `B008` (use `Annotated` dependencies in test routes), `C416`; all fixed. The 2 earlier `mypy tests` errors were fixed, and CI now runs `mypy app tests`.
+- **Verification:**
+  - `uv run ruff format --check .`: "62 files already formatted". `uv run ruff check .`: "All checks passed!". `uv run mypy app tests`: "Success: no issues found in 52 source files".
+  - `uv run pytest` (DB and Ollama running): "161 passed in 63.13s", 0 skipped, no warnings. New: 36 tests in `tests/integration/test_auth_api.py`, and 2 in `test_schema.py` (0002 downgrade keeps auth rows; unknown event types rejected).
+  - `cd web && npm run lint` (no output, `--max-warnings=0`), `npm run typecheck` ("Types generated successfully", `tsc` clean), `npm run build`: "Compiled successfully", routes `/`, `/audit`, `/documents`, `/login` partially prerendered.
+  - **Manual end-to-end** through the proxy (`uvicorn` :8000 + `next dev` :3100, seeded accounts):
+    - `/login` renders the demo drawer.
+    - Login returns 204 with one HttpOnly cookie.
+    - The admin's workspace shows the `kestrel` pill and the Query and Documents tabs, with no Audit Log tab; `/audit` renders the not-found page.
+    - The Brightwater auditor sees the `brightwater` pill and the audit page, and `/documents` shows not-found.
+    - Logout returns 403 without the CSRF token and 204 with it, after which `/api/me` returns 401.
+    - Signed out, `/` redirects to `/login`.
+    - Responses carry `X-Frame-Options: DENY`, `nosniff` and `Referrer-Policy`.
+    - API log lines carry `user_id` and `tenant_id`; no email or password matches found.
+  - `docker compose up -d --build`: `migrate` "Exited (0)" at revision `0002`, `app` healthy, `/health` returned `{"status":"ok","db":"ok","ollama":"ok"}`.
+- **Metrics:**
+  - Tests: 161 (was 123 after T03). Full suite 60.02 s and 63.13 s.
+  - `web/node_modules`: 444 MB, 22,119 files. Login latency: not measured.
+- **Who did what:**
+  - User: chose Next.js (App Router, TypeScript, Tailwind) with an `/api` proxy, the visual design system, the demo-accounts drawer, and the auth requirements.
+  - AI (Claude): implemented the backend auth, migration 0002, tests, and the `web/` app; updated the docs; ran all checks.
+- **What I learned:** _(not yet provided; to be asked)_
+- **Next:** Push and record the CI result. Then T05: admin uploads a document with access settings (needs `python-multipart` for uploads; not yet approved).
+- **Resume note:** Built server-side session auth (hashed tokens, CSRF on every state-changing request, per-request principal from the database, role guards) with audited logins, and a Next.js frontend proxying a FastAPI JSON API, verified by 36 integration tests.
+
+---
+
 ### 2026-12-10: [T03] Schema, migrations, seed data, append-only audit
 
 - **Status:** Done (local checks and GitHub CI green on 2026-12-10)

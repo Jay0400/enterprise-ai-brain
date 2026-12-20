@@ -100,13 +100,14 @@ uv run ruff format --check . && uv run ruff check . && uv run mypy app && uv run
   - The app role cannot alter tables.
   - Uniqueness constraints hold.
 
-### - [ ] T04: Login, sessions, roles
+### - [x] T04: Login, sessions, roles
 
 - **Story:** As an employee, I can log in and out, and the app knows my tenant, role, and groups.
 - **Scope:**
   - `/api/auth/login`, `/api/auth/logout`, `/api/me`.
   - Server-side sessions; CSRF; principal loader (per request, from DB); role-guard dependency.
-  - `/login` page; base template; HTMX vendored.
+  - Auth events in the audit log (`auth.login_success`, `auth.login_failed`, `auth.logout`).
+  - `web/`: Next.js (App Router, TypeScript, Tailwind) with `/api/*` proxied to FastAPI; `/login` page with a dev-only seeded-accounts drawer; workspace shell with role-appropriate tabs.
 - **Tests:**
   - Wrong password and unknown email return the same generic 401.
   - Inactive user rejected; expired and revoked sessions rejected.
@@ -114,6 +115,8 @@ uv run ruff format --check . && uv run ruff check . && uv run mypy app && uv run
   - Role guards → 403.
   - Request body with `tenant_id` or `group_ids` → 422.
   - Changing a user's groups is reflected in the next `/api/me` without logging in again.
+  - Tenant isolation: the principal and its groups always come from the user's own tenant.
+  - `web/`: lint, typecheck, and `next build` pass.
 
 ### - [ ] T05: Admin uploads a document with access settings
 
@@ -121,7 +124,7 @@ uv run ruff format --check . && uv run ruff check . && uv run mypy app && uv run
 - **Scope:**
   - `POST`/`GET /api/admin/documents`.
   - Parsing (md, txt, pdf), chunking, embedding, ACL-set resolution, chunk insert in one transaction.
-  - Admin upload page and document list.
+  - Admin upload page and document list in `web/` (`/documents`).
   - Bulk-ingest command for `corpus-v1`.
 - **Tests:**
   - Unit: chunker (heading splits, overlap, word limits, PDF page numbers).
@@ -174,7 +177,7 @@ uv run ruff format --check . && uv run ruff check . && uv run mypy app && uv run
   - `POST /api/query`.
   - Answerer (prompt, Ollama JSON-schema output, explicit `num_ctx`, one retry, citation-subset check, short-circuits that skip the LLM).
   - Audit row for every query, including errors.
-  - Chat page (single-turn; shows this session's history only).
+  - Query page in `web/` (`/`; single-turn; shows this session's history only).
 - **Tests:**
   - Fake LLM tests: valid answer; citation outside context dropped; zero valid citations → abstain; invalid JSON → retry → abstain; Ollama timeout → 503 and an audit row with `status=error`; no allowed ACL sets → abstain with no LLM call.
   - Audit row contents.
@@ -185,7 +188,7 @@ uv run ruff format --check . && uv run ruff check . && uv run mypy app && uv run
 
 - **Story:** As an admin, I create users, assign groups, change who can read a document, and delete documents, and each change takes effect immediately.
 - **Scope:**
-  - Admin user, group, and document access/delete APIs and pages.
+  - Admin user, group, and document access/delete APIs, and their pages in `web/`.
   - Admin actions written to the audit log.
 - **Tests:**
   - **Revocation:** remove a group from a document; the next query by a former reader returns zero chunks from it (BM25 and vector).
@@ -198,7 +201,7 @@ uv run ruff format --check . && uv run ruff check . && uv run mypy app && uv run
 ### - [ ] T11: Auditor views the audit log
 
 - **Story:** As an auditor, I see who asked what, when, the answer, and the cited documents, for my tenant only.
-- **Scope:** `GET /api/audit` with filters and cursor pagination; audit page.
+- **Scope:** `GET /api/audit` with filters and cursor pagination; audit page in `web/` (`/audit`).
 - **Tests:**
   - An auditor in tenant A never sees tenant B rows.
   - Employee or admin → 403.

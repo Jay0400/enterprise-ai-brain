@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import secrets
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import psycopg
 import pytest
@@ -35,9 +35,10 @@ class TestDatabase:
     __test__ = False  # not a test class, despite the name
 
     name: str
-    admin_url: str  # superuser, connected to this database
-    owner_url: str
-    app_url: str
+    # URLs contain passwords: keep them out of repr, so failing tests never print them.
+    admin_url: str = field(repr=False)  # superuser, connected to this database
+    owner_url: str = field(repr=False)
+    app_url: str = field(repr=False)
 
 
 def _role_url(admin_url: str, env_url: str | None, role: str, database: str) -> str:

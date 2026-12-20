@@ -45,7 +45,7 @@ def test_required_extensions_are_available(test_database_url: str) -> None:
             server_version = conn.execute(text("SHOW server_version")).scalar_one()
     finally:
         engine.dispose()
-    available = dict(rows)
+    available = {str(row[0]): str(row[1]) for row in rows}
     assert set(available) == {"pg_search", "vector"}
     assert str(server_version).startswith("18.")
 

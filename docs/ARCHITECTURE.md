@@ -27,10 +27,10 @@
 | Corpus PDF generation | Own minimal writer, `app/eval/pdf_writer.py` (about 150 lines, standard Helvetica, no timestamps so output is byte-identical) | No new dependency; deterministic output keeps frozen checksums reproducible | `reportlab` / `fpdf2` (new dependency for 6 files; output embeds creation dates) |
 | Passwords | `argon2-cffi` | Current recommended password hash | bcrypt (fine, but argon2 is preferred) |
 | Sessions | Server-side sessions in Postgres; opaque random token in an HttpOnly cookie | Revocable immediately; no stale claims | JWT (revocation is hard, and roles or groups baked into the token go stale) |
-| UI | Jinja2 templates + HTMX (stored in the repo as a static file, no CDN, no build step) | One language, one container | Next.js (second stack); Streamlit (weak multi-user auth) |
+| UI | **Next.js (App Router) + TypeScript + Tailwind CSS** in `web/` (changed in T04; see D7; Next.js 16.5.3, React 19.3.1, Tailwind 4.3.3, TypeScript 5.9.3, Node 24, Cache Components on). Fonts: Inter and JetBrains Mono via `next/font` (self-hosted at build). FastAPI is a pure JSON API. Next.js rewrites `/api/*` to FastAPI, so the browser sees one origin: the HttpOnly session cookie and CSRF header work with no CORS configuration. Server components call FastAPI directly, forwarding the session cookie | Typed, component-based UI that is easier to grow into the chat, admin and audit screens; same-origin proxy keeps the cookie model unchanged | Jinja2 + HTMX (the original choice: one language, but weaker for a portfolio-grade UI); Streamlit (weak multi-user auth); a separate SPA on another origin (needs CORS and cross-site cookies) |
 | Logging | `structlog`, JSON output (uvicorn logs routed through it; `httpx`/`httpcore` held at WARNING because they log full URLs) | Structured logs with request ID and severity | stdlib logging with hand-written formatter |
 | Tooling | `uv`, `ruff` (lint + format), `mypy`, `pytest`, `hypothesis` (property tests for access rules), `httpx2` (Starlette's test client; approved 2026-12-04) | Fast, standard | — |
-| Containers / CI | Multi-stage Dockerfile; Docker Compose (db + app); GitHub Actions (ruff, mypy, pytest with a ParadeDB service container) | Required by project standards | — |
+| Containers / CI | Multi-stage Dockerfile; Docker Compose (db + migrate + app); GitHub Actions (ruff, mypy on `app` and `tests`, pytest with a ParadeDB service container; for `web/`: ESLint, `tsc --noEmit`, `next build`) | Required by project standards | — |
 
 **Dependency rule:** any library not in this table needs approval before it is added.
 
@@ -38,7 +38,8 @@
 
 ```mermaid
 flowchart LR
-    B["Browser<br/>(chat / admin / audit pages)"] -->|HTTPS, session cookie| API
+    B["Browser"] -->|"HTTPS, session cookie<br/>(one origin)"| WEB["Next.js (web/)<br/>pages + /api/* rewrite"]
+    WEB -->|"/api/* proxied;<br/>server components forward the cookie"| API
     E["Eval scripts<br/>(in-process)"] --> SVC
 
     subgraph APP["FastAPI app (container)"]
@@ -197,7 +198,7 @@ erDiagram
 | `documents` | `id` (uuid), `tenant_id`, `external_id`, `title`, `filename`, `mime_type`, `sha256`, `size_bytes` (≤ 5 MB), `acl_set_id`, `uploaded_by`, `created_at`, `updated_at` | Unique (`tenant_id`, `sha256`) and (`tenant_id`, `external_id`); `external_id` holds the corpus document id. The ACL set and uploader must belong to the same tenant (composite foreign keys) |
 | `chunks` | `id` (bigint), `document_id`, `tenant_id`, `acl_set_id`, `ordinal`, `content`, `heading_path`, `page`, `embedding vector(768)` | (`document_id`, `tenant_id`, `acl_set_id`) is a foreign key to the document's with `ON UPDATE CASCADE ON DELETE CASCADE`: a chunk cannot carry different access from its document, and changing the document's access moves every chunk in the same statement. B-tree on (`tenant_id`, `acl_set_id`); BM25 index added in T06 (see section 5) |
 | `sessions` | `id`, `token_hash` (32 bytes), `user_id`, `csrf_token`, `created_at`, `expires_at`, `revoked_at` | Only the hash of the token is stored |
-| `audit_log` | `id` (bigint identity), `tenant_id`, `user_id`, `event_type`, `occurred_at`, `request_id`, `question`, `status`, `answer`, `retrieved_chunk_ids bigint[]`, `cited_chunk_ids bigint[]`, `timings_ms jsonb`, `prompt_tokens`, `completion_tokens`, `model`, `details jsonb` | `event_type`: `query`, `admin.document_upload`, `admin.document_access_change`, `admin.document_delete`, `admin.user_change` |
+| `audit_log` | `id` (bigint identity), `tenant_id`, `user_id`, `event_type`, `occurred_at`, `request_id`, `question`, `status`, `answer`, `retrieved_chunk_ids bigint[]`, `cited_chunk_ids bigint[]`, `timings_ms jsonb`, `prompt_tokens`, `completion_tokens`, `model`, `details jsonb` | `event_type`: `query`, `admin.document_upload`, `admin.document_access_change`, `admin.document_delete`, `admin.user_change`, and since migration `0002` (T04) `auth.login_success`, `auth.login_failed`, `auth.logout` |
 
 **Database roles (created by `python -m app.db.manage setup`):**
 
@@ -233,9 +234,9 @@ Status codes: 400 (malformed request), 401 (not logged in or bad credentials), 4
 
 | Method and path | Role | Request | Response |
 |---|---|---|---|
-| `POST /api/auth/login` | public | `{email, password}` | 204 + session cookie; 401 with a generic message |
-| `POST /api/auth/logout` | any | — | 204 |
-| `GET /api/me` | any | — | `{user_id, email, role, tenant: {slug, name}, groups: [...]}` |
+| `POST /api/auth/login` | public | `{email, password}` (JSON only; other content types get 415) | 204 + session cookie; the same generic 401 for unknown email, wrong password and inactive user |
+| `POST /api/auth/logout` | any (CSRF) | — | 204; the session is revoked in the database and the cookie cleared |
+| `GET /api/me` | any | — | `{user_id, email, name, role, tenant: {slug, name}, groups: [{slug, name, kind}], csrf_token, session_expires_at}`; `Cache-Control: no-store` |
 | `POST /api/query` | any | `{question}` (1–1000 chars) | `{status, answer, citations: [{chunk_id, document_id, title, snippet}], request_id, timings_ms}` |
 | `GET /api/admin/documents` | admin | `?cursor` | Paginated document list with access settings |
 | `POST /api/admin/documents` | admin | multipart: `file`, `visibility`, `group_ids[]` | 201 `{document_id, chunk_count}` |
@@ -247,8 +248,10 @@ Status codes: 400 (malformed request), 401 (not logged in or bad credentials), 4
 | `GET /health` | public | — | `{status, db, ollama}`. 200 only when every dependency is reachable, otherwise 503 with each dependency's status; no internal details |
 
 - **Cookies:** `HttpOnly`, `SameSite=Lax`, `Secure` outside local development. The session lifetime is 8 hours.
-- **CSRF:** every state-changing request needs an `X-CSRF-Token` header (HTMX sends it) or a hidden form field that matches the session's token.
-- **HTML pages:** `/login`, `/chat`, `/admin/*`, and `/audit` call the same service layer, with the same role checks.
+- **CSRF:** every state-changing request (POST, PUT, PATCH, DELETE) by a logged-in user needs an `X-CSRF-Token` header matching the session's token, compared in constant time. The check lives in the `get_current_user` dependency, so a new endpoint cannot forget it. The frontend reads the token from `GET /api/me`. Login has no session yet; it accepts only `application/json`, which a cross-site HTML form cannot send, and the cookie is `SameSite=Lax`.
+- **Principal:** loaded from the database on every request (session → active user → tenant → groups). Every route works only with `principal.tenant_id`; request bodies never carry a tenant, role or group list (`extra="forbid"`).
+- **Role guard:** `require_role("employee" | "admin" | "auditor", ...)` returns 403 for any other role. There is no "superuser" role and no bypass.
+- **Frontend pages** (`web/`): `/login`, `/` (query), `/documents` (admin), `/audit` (auditor). Pages hide tabs the role cannot use, but the API enforces every check; the UI is never the access control.
 - **Evaluation scripts** call the retrievers in-process, using a principal loaded for the question's `asked_as` user. No debug HTTP endpoint is exposed.
 
 ## 9. Security model
@@ -299,6 +302,7 @@ Status codes: 400 (malformed request), 401 (not logged in or bad credentials), 4
 
 ## 13. Deployment
 
+- **Frontend:** `web/` runs with `npm run dev` on port 3100 (3000 is taken on the dev machine) and proxies `/api/*` to `API_ORIGIN` (default `http://localhost:8000`, i.e. `uv run uvicorn app.main:app` on the host; use `http://127.0.0.1:8010` for the Compose app). A container image for `web/` is not built yet.
 - **MVP:** local only. Docker Compose runs `db` (ParadeDB image), a one-shot `migrate` service (`python -m app.db.manage setup`, same image), and `app`, which starts only after `migrate` exits successfully. Both are bound to 127.0.0.1 only: DB on host port 15432, app on 8010. The usual ports are taken on the dev machine, and 55432 falls in a Windows-reserved range. Ollama runs natively on the Windows host, and the app reaches it at `http://host.docker.internal:11434` (verified in T01 with Ollama on its default 127.0.0.1 binding; `extra_hosts: host-gateway` makes the same name work on Linux). A Compose profile for an Ollama container is provided for non-Windows hosts.
 - **Phase 3 (to be decided):** no free host runs a 3B model well. Options are a free-tier VM with enough RAM for CPU inference (verify current offers then), or local only plus a recorded demo. ParadeDB lists Render, Fly.io, Railway, and DigitalOcean as supported PaaS targets for the database.
 
@@ -312,7 +316,7 @@ Status codes: 400 (malformed request), 401 (not logged in or bad credentials), 4
 | D4 | Exact vector scan | HNSW index | Filter-before-rank guaranteed; fast enough at demo scale |
 | D5 | Ollama + local models | Hosted LLM APIs | No API key; $0 budget |
 | D6 | Server-side sessions | JWT | Immediate revocation; no stale claims |
-| D7 | Jinja2 + HTMX | Next.js / Streamlit | One stack; constraint says Next.js only if essential |
+| D7 | Next.js App Router frontend in `web/`, proxying `/api/*` to a JSON-only FastAPI (changed in T04 at the user's request; originally Jinja2 + HTMX) | Jinja2 + HTMX; a separate SPA origin with CORS | Better UI foundation for the portfolio; the same-origin rewrite keeps HttpOnly cookies and CSRF simple. Cost: a second toolchain (Node) and a second CI job |
 | D8 | Abstain via LLM structured output + zero-candidate short-circuit | Threshold on RRF score | RRF scores are uncalibrated |
 | D9 | Single-turn Q&A | Conversation memory | Removes a leak path and scope |
 | D10 | Database-enforced append-only audit log | App-level convention | Verifiable; strong audit story |

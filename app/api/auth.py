@@ -1,0 +1,218 @@
+"""Login, logout and the current user (`/api/auth/login`, `/api/auth/logout`, `/api/me`)."""
+
+from __future__ import annotations
+
+import secrets
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from functools import cache
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, Request, Response
+from pydantic import BaseModel, ConfigDict, StringConstraints
+from sqlalchemy import Connection, text
+
+from app.audit.writer import record_auth_event
+from app.auth.deps import CurrentUser, NotAuthenticatedError, get_engine
+from app.auth.passwords import hash_password, needs_rehash, verify_password
+from app.auth.principal import GroupKind, Role
+from app.auth.sessions import (
+    SESSION_COOKIE,
+    NewSession,
+    create_session,
+    revoke_session,
+    revoke_token,
+)
+from app.core.config import Settings
+from app.core.errors import AppError
+from app.core.logging import get_logger
+
+router = APIRouter(prefix="/api", tags=["auth"])
+logger = get_logger("app.auth")
+
+# One message for unknown email, wrong password and inactive user: never reveal which it was.
+LOGIN_FAILED = "Incorrect email or password."
+
+
+class UnsupportedMediaTypeError(AppError):
+    status_code = 415
+    code = "unsupported_media_type"
+
+
+class LoginRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: Annotated[
+        str, StringConstraints(strip_whitespace=True, to_lower=True, min_length=3, max_length=254)
+    ]
+    # The upper bound stops very long inputs from making each hash attempt expensive.
+    password: Annotated[str, StringConstraints(min_length=1, max_length=1024)]
+
+
+class TenantOut(BaseModel):
+    slug: str
+    name: str
+
+
+class GroupOut(BaseModel):
+    slug: str
+    name: str
+    kind: GroupKind
+
+
+class MeResponse(BaseModel):
+    user_id: int
+    email: str
+    name: str
+    role: Role
+    tenant: TenantOut
+    groups: list[GroupOut]
+    csrf_token: str
+    session_expires_at: datetime
+
+
+@cache
+def _dummy_hash() -> str:
+    """A hash to verify against when the email is unknown, so timing does not reveal it."""
+    return hash_password(secrets.token_urlsafe(16))
+
+
+def _require_json(request: Request) -> None:
+    # A cross-site HTML form cannot send application/json without a CORS preflight, which this
+    # API never grants. Together with SameSite=Lax this protects login, which has no CSRF token.
+    content_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    if content_type != "application/json":
+        raise UnsupportedMediaTypeError("Send the request body as application/json.")
+
+
+def _settings(request: Request) -> Settings:
+    settings: Settings = request.app.state.settings
+    return settings
+
+
+def _request_id(request: Request) -> str | None:
+    value = getattr(request.state, "request_id", None)
+    return value if isinstance(value, str) else None
+
+
+@dataclass(frozen=True)
+class _LoginOk:
+    user_id: int
+    tenant_id: int
+    session: NewSession
+
+
+@dataclass(frozen=True)
+class _LoginFailed:
+    reason: Literal["unknown_email", "wrong_password", "inactive_user"]
+    user_id: int | None
+
+
+def _attempt_login(
+    conn: Connection, body: LoginRequest, request: Request, settings: Settings
+) -> _LoginOk | _LoginFailed:
+    user = conn.execute(
+        text("SELECT id, tenant_id, password_hash, is_active FROM users WHERE email = :email"),
+        {"email": body.email},
+    ).first()
+    if user is None:
+        verify_password(_dummy_hash(), body.password)  # same work as for a real account
+        return _LoginFailed("unknown_email", None)
+
+    reason: Literal["wrong_password", "inactive_user"] | None = None
+    if not verify_password(user.password_hash, body.password):
+        reason = "wrong_password"
+    elif not user.is_active:
+        reason = "inactive_user"
+    if reason is not None:
+        record_auth_event(
+            conn,
+            event_type="auth.login_failed",
+            tenant_id=user.tenant_id,
+            user_id=user.id,
+            request_id=_request_id(request),
+            details={"reason": reason},
+        )
+        return _LoginFailed(reason, user.id)
+
+    if needs_rehash(user.password_hash):
+        conn.execute(
+            text("UPDATE users SET password_hash = :h WHERE id = :id"),
+            {"h": hash_password(body.password), "id": user.id},
+        )
+    old_token = request.cookies.get(SESSION_COOKIE)
+    if old_token:
+        revoke_token(conn, old_token)  # never keep two sessions alive through one browser
+    session = create_session(conn, user.id, timedelta(minutes=settings.session_ttl_minutes))
+    record_auth_event(
+        conn,
+        event_type="auth.login_success",
+        tenant_id=user.tenant_id,
+        user_id=user.id,
+        request_id=_request_id(request),
+    )
+    return _LoginOk(user_id=user.id, tenant_id=user.tenant_id, session=session)
+
+
+@router.post("/auth/login", status_code=204, dependencies=[Depends(_require_json)])
+def login(body: LoginRequest, request: Request) -> Response:
+    settings = _settings(request)
+    # The transaction commits before any 401 is raised, so failed attempts stay audited.
+    with get_engine(request).begin() as conn:
+        result = _attempt_login(conn, body, request, settings)
+
+    if isinstance(result, _LoginFailed):
+        # No email in logs: it is personal data. The audit row identifies known users.
+        logger.info("login_failed", reason=result.reason, user_id=result.user_id)
+        raise NotAuthenticatedError(LOGIN_FAILED)
+
+    logger.info("login_success", user_id=result.user_id, tenant_id=result.tenant_id)
+    response = Response(status_code=204)
+    response.set_cookie(
+        SESSION_COOKIE,
+        result.session.token,
+        max_age=settings.session_ttl_minutes * 60,
+        path="/",
+        httponly=True,
+        secure=settings.session_cookie_secure,
+        samesite="lax",
+    )
+    return response
+
+
+@router.post("/auth/logout", status_code=204)
+def logout(principal: CurrentUser, request: Request) -> Response:
+    with get_engine(request).begin() as conn:
+        revoke_session(conn, principal.session_id)
+        record_auth_event(
+            conn,
+            event_type="auth.logout",
+            tenant_id=principal.tenant_id,
+            user_id=principal.user_id,
+            request_id=_request_id(request),
+        )
+    logger.info("logout", user_id=principal.user_id, tenant_id=principal.tenant_id)
+    response = Response(status_code=204)
+    response.delete_cookie(
+        SESSION_COOKIE,
+        path="/",
+        httponly=True,
+        secure=_settings(request).session_cookie_secure,
+        samesite="lax",
+    )
+    return response
+
+
+@router.get("/me", response_model=MeResponse)
+def me(principal: CurrentUser, response: Response) -> MeResponse:
+    response.headers["Cache-Control"] = "no-store"
+    return MeResponse(
+        user_id=principal.user_id,
+        email=principal.email,
+        name=principal.name,
+        role=principal.role,
+        tenant=TenantOut(slug=principal.tenant_slug, name=principal.tenant_name),
+        groups=[GroupOut(slug=g.slug, name=g.name, kind=g.kind) for g in principal.groups],
+        csrf_token=principal.csrf_token,
+        session_expires_at=principal.session_expires_at,
+    )
