@@ -1,7 +1,7 @@
 # Tasks: Enterprise AI Brain (core)
 
 **Status:** Approved 2026-12-04; Phase 2 in progress
-**Last updated:** 2026-12-04
+**Last updated:** 2026-12-20
 
 Tasks are built one at a time, in order. A task is done only when the formatter, linter, type checker, and all tests pass, and a `docs/WORKLOG.md` entry records the real command output.
 
@@ -118,6 +118,8 @@ uv run ruff format --check . && uv run ruff check . && uv run mypy app && uv run
   - Tenant isolation: the principal and its groups always come from the user's own tenant.
   - `web/`: lint, typecheck, and `next build` pass.
 
+> **Follow-up (2026-12-20, at the user's request):** pluggable model providers (`LLM_PROVIDER=groq|gemini|ollama`, `EMBEDDING_PROVIDER=gemini|ollama`; Ollama optional, `/health` checks it only when used), a per-tenant SHA-256 hash chain on `audit_log` (migration 0003, `GET /api/audit/verify`), admins may read their tenant's ledger, and the Glean × Onyx style frontend with Geist fonts (sidebar, Switch Demo User popover, centered search with Answer Receipt, Document Vault, Security & Canary Proof, Audit Ledger). See WORKLOG.
+
 ### - [ ] T05: Admin uploads a document with access settings
 
 > **Partly pulled forward (UI round after T04, 2026-12-20):** the `catalog` command loads the corpus `documents` rows and ACL sets (no chunks), and a first `GET /api/admin/documents` (no pagination) backs the read-only Access control page. Still to do here: upload, parsing, chunking, embedding, bulk ingest into chunks, pagination.
@@ -159,7 +161,7 @@ uv run ruff format --check . && uv run ruff check . && uv run mypy app && uv run
 - **Scope:** query embedding (with the correct prefix); exact cosine search through `access.py`; top 50.
 - **Tests:**
   - Same leak matrix, filter-before-rank test, and property test as T06, run against the vector retriever. A deterministic fake embedder is used in CI.
-  - One integration test with real Ollama, marked and skipped in CI.
+  - One integration test with the real configured embedding provider (Gemini or Ollama), marked and skipped in CI.
 - **Metrics:** leak checks (N) and leaks; vector retrieval latency p50/p95.
 
 ### - [ ] T08: Hybrid retrieval (RRF) + retrieval eval harness
@@ -179,11 +181,12 @@ uv run ruff format --check . && uv run ruff check . && uv run mypy app && uv run
 - **Story:** As an employee, I ask a question in the chat page and get an answer with clickable citations, or a clear "not enough evidence".
 - **Scope:**
   - `POST /api/query`.
-  - Answerer (prompt, Ollama JSON-schema output, explicit `num_ctx`, one retry, citation-subset check, short-circuits that skip the LLM).
+  - Answerer through `ChatProvider` (prompt, JSON-schema output on Groq, Gemini or Ollama, explicit `num_ctx` on Ollama, one retry, citation-subset check, short-circuits that skip the LLM).
+  - Return `excluded_by_access` and timings for the Search page's Answer Receipt.
   - Audit row for every query, including errors.
   - Query page in `web/` (`/`; single-turn; shows this session's history only).
 - **Tests:**
-  - Fake LLM tests: valid answer; citation outside context dropped; zero valid citations → abstain; invalid JSON → retry → abstain; Ollama timeout → 503 and an audit row with `status=error`; no allowed ACL sets → abstain with no LLM call.
+  - Fake LLM tests: valid answer; citation outside context dropped; zero valid citations → abstain; invalid JSON → retry → abstain; provider timeout → 503 and an audit row with `status=error`; no allowed ACL sets → abstain with no LLM call.
   - Audit row contents.
   - Log test: question text does not appear in logs.
 - **Metrics:** none (measured in T14).
@@ -204,7 +207,7 @@ uv run ruff format --check . && uv run ruff check . && uv run mypy app && uv run
 
 ### - [ ] T11: Auditor views the audit log
 
-> **Partly pulled forward (UI round after T04):** `GET /api/audit?limit=` (newest first, own tenant only, auditor only) and a read-only `/audit` page exist. Filters, cursor pagination and query events are still to do.
+> **Partly pulled forward (UI round after T04, extended 2026-12-20):** `GET /api/audit?limit=` and `GET /api/audit/verify` (auditor and admin, own tenant only) and the Audit Ledger page exist. Filters, cursor pagination and query events are still to do.
 
 - **Story:** As an auditor, I see who asked what, when, the answer, and the cited documents, for my tenant only.
 - **Scope:** `GET /api/audit` with filters and cursor pagination; audit page in `web/` (`/audit`).

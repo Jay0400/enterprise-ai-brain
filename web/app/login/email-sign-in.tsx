@@ -48,46 +48,50 @@ export function EmailSignIn() {
   }
 
   const input =
-    "h-10 w-full border border-hairline bg-panel px-3 text-[14px] outline-none placeholder:text-faint focus:border-ink";
+    "h-10 w-full rounded-md border border-hairline bg-canvas px-3 text-[14px] outline-none placeholder:text-faint focus:border-accent focus:ring-2 focus:ring-accent/15";
+  const label = "mb-1.5 block text-[13px] font-medium";
 
   return (
-    <form onSubmit={onSubmit} noValidate className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
-      <label htmlFor={ids.email} className="sr-only">
-        Email
-      </label>
-      <input
-        id={ids.email}
-        type="email"
-        autoComplete="username"
-        placeholder="Email"
-        value={email}
-        onChange={(e) => setEmail(e.target.value)}
-        className={input}
-      />
-      <label htmlFor={ids.password} className="sr-only">
-        Password
-      </label>
-      <input
-        id={ids.password}
-        type="password"
-        autoComplete="current-password"
-        placeholder="Password"
-        value={password}
-        onChange={(e) => setPassword(e.target.value)}
-        className={input}
-      />
-      <button
-        type="submit"
-        disabled={pending || !email || !password}
-        className="h-10 bg-ink px-5 text-[13px] font-medium text-canvas transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35"
-      >
-        {pending ? "Signing in…" : "Sign in"}
-      </button>
+    <form onSubmit={onSubmit} noValidate className="space-y-4">
+      <div>
+        <label htmlFor={ids.email} className={label}>
+          Email
+        </label>
+        <input
+          id={ids.email}
+          type="email"
+          autoComplete="username"
+          placeholder="you@company.example"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          className={input}
+        />
+      </div>
+      <div>
+        <label htmlFor={ids.password} className={label}>
+          Password
+        </label>
+        <input
+          id={ids.password}
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          className={input}
+        />
+      </div>
       {error && (
-        <p role="alert" className="text-[13px] text-alert sm:col-span-3">
+        <p role="alert" className="text-[13px] text-alert">
           {error}
         </p>
       )}
+      <button
+        type="submit"
+        disabled={pending || !email || !password}
+        className="h-10 w-full rounded-md bg-accent text-[13px] font-medium text-white hover:bg-accent/90 disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        {pending ? "Signing in…" : "Sign in"}
+      </button>
     </form>
   );
 }

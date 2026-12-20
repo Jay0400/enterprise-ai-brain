@@ -28,20 +28,20 @@ export function PersonaPicker({ tenants }: { tenants: PersonaTenant[] }) {
       {error && (
         <p
           role="alert"
-          className="mb-4 border border-alert/25 bg-alert-wash px-4 py-2.5 text-[13px] text-alert"
+          className="mb-4 rounded-lg border border-alert/25 bg-alert-wash px-4 py-2.5 text-[13px] text-alert"
         >
           {error}
         </p>
       )}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-5">
         {tenants.map((tenant) => (
-          <section key={tenant.slug} className="border border-hairline bg-panel">
+          <section key={tenant.slug} className="overflow-hidden rounded-xl border border-hairline bg-panel">
             <header className="flex items-end justify-between gap-4 border-b border-hairline px-5 pt-5 pb-4">
               <div>
                 <p className="font-mono text-[11px] text-faint">{tenant.slug}</p>
                 <h3 className="mt-1 text-[20px] font-medium tracking-[-0.01em]">{tenant.name}</h3>
               </div>
-              <p className="text-right font-mono text-[11px] leading-5 text-muted">
+              <p className="text-right font-mono text-[11px] leading-5 whitespace-nowrap text-muted">
                 {tenant.documents} documents
                 <br />
                 {tenant.groups} groups

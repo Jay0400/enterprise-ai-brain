@@ -1,35 +1,32 @@
 @import "tailwindcss";
 
 /*
- * Design tokens: a bold, light engineering workbench.
- * Warm off-white canvas, white panels on 1px hairlines, a solid ink navigation rail, and one
- * accent (deep green) that always means "you have access". No shadows, gradients or dark mode.
+ * Design tokens: crisp light surfaces for a search-first enterprise workspace.
+ * White canvas, a warm off-white sidebar, 1px gray borders, and one cobalt accent used for
+ * focus, the primary action and "you can read this". No shadows, gradients, emojis or dark mode.
  */
 @theme {
-  --color-canvas: #f4f4f1; /* page background */
-  --color-panel: #ffffff; /* panels, tables */
-  --color-ink: #0d0d0c; /* text, primary actions, the rail */
-  --color-muted: #5a5a56; /* labels, secondary text */
-  --color-faint: #8c8c86; /* tertiary text on light backgrounds */
-  --color-hairline: #e2e2dc; /* every border on light backgrounds */
-  --color-wash: #eeeeea; /* hover rows */
+  --color-canvas: #ffffff; /* main canvas */
+  --color-panel: #ffffff; /* cards and tables (separated by borders, not shadows) */
+  --color-side: #f7f7f5; /* sidebar */
+  --color-ink: #0f1115; /* text */
+  --color-muted: #5e6470; /* secondary text */
+  --color-faint: #8a909b; /* tertiary text, placeholders */
+  --color-hairline: #e5e7eb; /* every border */
+  --color-wash: #f3f4f6; /* hover rows, inactive controls */
 
-  --color-rail: #0d0d0c;
-  --color-rail-text: #f4f4f1;
-  --color-rail-muted: #9c9c95;
-  --color-rail-line: #2a2a27;
-  --color-rail-hover: #1b1b19;
+  --color-accent: #1d4ed8; /* focus ring, primary action, readable */
+  --color-accent-wash: #eff4ff;
+  /* Older component names, mapped onto the single accent. */
+  --color-access: #1d4ed8;
+  --color-access-wash: #eff4ff;
+  --color-closed: #e5e7eb; /* not readable: neutral, never an alarm */
 
-  --color-access: #1d6b4f; /* readable / allowed */
-  --color-access-wash: #e5f0ea;
-  --color-closed: #d9d9d2; /* not readable: a quiet block, never an alarm */
-  --color-alert: #8a2b1d; /* errors */
-  --color-alert-wash: #f7ece9;
+  --color-alert: #9f1d1d; /* errors and a broken audit chain only */
+  --color-alert-wash: #fdf2f2;
 
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains-mono), ui-monospace, "Cascadia Mono", monospace;
-
-  --radius-sm: 3px;
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "Cascadia Mono", monospace;
 }
 
 @layer base {
@@ -41,17 +38,16 @@
     background: var(--color-canvas);
     color: var(--color-ink);
     font-family: var(--font-sans);
-    font-feature-settings: "cv11", "ss01";
     -webkit-font-smoothing: antialiased;
   }
 
   ::selection {
-    background: var(--color-ink);
-    color: var(--color-panel);
+    background: var(--color-accent-wash);
+    color: var(--color-ink);
   }
 
   :focus-visible {
-    outline: 1px solid var(--color-ink);
+    outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
 }

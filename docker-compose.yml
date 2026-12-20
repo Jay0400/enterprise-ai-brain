@@ -46,7 +46,12 @@ services:
       DATABASE_URL: postgresql+psycopg://brain_app:${BRAIN_APP_PASSWORD:?set BRAIN_APP_PASSWORD in .env}@db:5432/${POSTGRES_DB}
       # Local compose serves plain HTTP; production must leave this at its default (true).
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
-      # Ollama runs natively on the host (uses host RAM directly; see docs/ARCHITECTURE.md).
+      # Model providers (see .env.example). Empty values mean "choose automatically".
+      LLM_PROVIDER: ${LLM_PROVIDER:-}
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      # Ollama runs natively on the host when used (see docs/ARCHITECTURE.md).
       OLLAMA_BASE_URL: ${OLLAMA_DOCKER_BASE_URL:-http://host.docker.internal:11434}
       OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-nomic-embed-text}
       OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-qwen3.5:2b}

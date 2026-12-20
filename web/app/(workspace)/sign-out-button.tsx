@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-/** Signs out (revoking the session in the database) and returns to the person picker. */
+/** Signs out (revoking the session in the database) and returns to /login. */
 export function SignOutButton({ csrfToken }: { csrfToken: string }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -36,12 +36,9 @@ export function SignOutButton({ csrfToken }: { csrfToken: string }) {
       type="button"
       onClick={signOut}
       disabled={pending}
-      className="mt-4 flex h-9 w-full items-center justify-between border border-rail-line px-3 text-[13px] transition-colors hover:border-rail-text/60 disabled:opacity-50"
+      className="h-8 rounded-md px-2.5 text-[13px] text-muted hover:bg-wash hover:text-ink disabled:opacity-50"
     >
-      <span>{pending ? "Signing out…" : failed ? "Sign-out failed: retry" : "Switch person"}</span>
-      <span aria-hidden className="font-mono text-[12px] text-rail-muted">
-        ↩
-      </span>
+      {pending ? "Signing out…" : failed ? "Sign-out failed: retry" : "Sign out"}
     </button>
   );
 }

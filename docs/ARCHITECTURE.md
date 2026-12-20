@@ -1,7 +1,7 @@
 # Architecture: Enterprise AI Brain (core)
 
 **Status:** Approved 2026-12-04; updated during Phase 2
-**Last updated:** 2026-12-20 (UI round after T04: document catalog, read-only document and audit APIs, persona picker)
+**Last updated:** 2026-12-20 (cloud LLM providers, hash-chained audit log, Glean × Onyx style UI)
 
 ## 1. Design principles
 
@@ -21,13 +21,14 @@
 | Database | PostgreSQL 18 via the **ParadeDB** image, pinned to `paradedb/paradedb:0.27.1-pg18` (`pg_search` 0.27.1 BM25 + `pgvector` 0.8.6) | Both retrievers in one database, so one access filter enforced in SQL for both | Python BM25 library (second index to keep in sync); Postgres built-in FTS (not BM25); Elasticsearch/OpenSearch or a vector DB (two systems, two places to enforce access) |
 | DB access | SQLAlchemy 2.0, psycopg 3, Alembic | Standard, typed; retrieval SQL written explicitly with `text()` so it is easy to review | ORM-generated retrieval queries (harder to audit) |
 | LLM + embeddings | **Ollama** (0.40.21 on the dev machine; models stored on D: via `OLLAMA_MODELS` because C: is nearly full) running natively on the host, called over HTTP by `app/llm/ollama.py` using `httpx2`, with explicit timeouts | Free, no API key; native install can use host resources directly; app image stays small | Hosted APIs (no key, cost); `sentence-transformers` inside the app (adds ~1 GB of torch to the image) |
+| Model providers (added 2026-12-20) | Provider-neutral interface in `app/llm/provider.py` (`ChatProvider`, `EmbeddingProvider`), built by `app/llm/registry.py` from `LLM_PROVIDER=groq\|gemini\|ollama` and `EMBEDDING_PROVIDER=gemini\|ollama`. Unset: Groq if `GROQ_API_KEY` is set, else Gemini if `GEMINI_API_KEY`, else Ollama; embeddings Gemini if its key is set, else Ollama. Clients in `groq.py` and `gemini.py` use `httpx2` (no vendor SDKs); `local.py` adapts the unchanged `ollama.py`. Defaults: Groq `openai/gpt-oss-20b` (strict JSON-schema output), Gemini `gemini-3.8-flash` and `gemini-embedding-001` at 768 dimensions (normalised by us, as Google requires below 3072) | Local Ollama made the laptop slow; free cloud tiers answer far faster than CPU inference. Ollama stays available, offline and key-free | Vendor SDKs (more dependencies for two HTTP calls); dropping Ollama entirely (loses the offline, no-key option) |
 | Embedding model | `nomic-embed-text` (274 MB, 2K context) | Small and fast on CPU | Larger embedding models (slower on this laptop) |
 | Answer model | **`qwen3.5:2b`** (1.9B, Q8_0), sent with `think: false`; set by `OLLAMA_CHAT_MODEL`. Chosen in T01 (see section 16) | Only candidate that was perfect on schema, status, citations and both injection prompts while being faster than the 4B model (p50 11.6 s vs 19.6 s on CPU) | `qwen3.5:4b` (also 10/10 on every check, but 1.7× slower with a 19 s model load; to be re-tested on the real 50 questions in T14); `llama3.2:3b` (fastest, but wrongly abstained on the indirect-injection prompt); 7–8B models (not tried: 1.9–4.2B models already take 7–20 s per answer on this CPU with little free RAM) |
 | PDF parsing | `pypdf` (added in T02, where it checks that every corpus PDF's text can be extracted) | Pure Python, text-only, permissive licence | `unstructured` and similar (heavy, out of scope) |
 | Corpus PDF generation | Own minimal writer, `app/eval/pdf_writer.py` (about 150 lines, standard Helvetica, no timestamps so output is byte-identical) | No new dependency; deterministic output keeps frozen checksums reproducible | `reportlab` / `fpdf2` (new dependency for 6 files; output embeds creation dates) |
 | Passwords | `argon2-cffi` | Current recommended password hash | bcrypt (fine, but argon2 is preferred) |
 | Sessions | Server-side sessions in Postgres; opaque random token in an HttpOnly cookie | Revocable immediately; no stale claims | JWT (revocation is hard, and roles or groups baked into the token go stale) |
-| UI | **Next.js (App Router) + TypeScript + Tailwind CSS** in `web/` (changed in T04; see D7; Next.js 16.5.3, React 19.3.1, Tailwind 4.3.3, TypeScript 5.9.3, Node 24, Cache Components on). Fonts: Inter and JetBrains Mono via `next/font` (self-hosted at build). FastAPI is a pure JSON API. Next.js rewrites `/api/*` to FastAPI, so the browser sees one origin: the HttpOnly session cookie and CSRF header work with no CORS configuration. Server components call FastAPI directly, forwarding the session cookie | Typed, component-based UI that is easier to grow into the chat, admin and audit screens; same-origin proxy keeps the cookie model unchanged | Jinja2 + HTMX (the original choice: one language, but weaker for a portfolio-grade UI); Streamlit (weak multi-user auth); a separate SPA on another origin (needs CORS and cross-site cookies) |
+| UI | **Next.js (App Router) + TypeScript + Tailwind CSS** in `web/` (changed in T04; see D7; Next.js 16.5.3, React 19.3.1, Tailwind 4.3.3, TypeScript 5.9.3, Node 24, Cache Components on). Fonts: Geist Sans and Geist Mono from the `geist` npm package (1.10.0, served by the app; no Google Fonts request at build or run time). FastAPI is a pure JSON API. Next.js rewrites `/api/*` to FastAPI, so the browser sees one origin: the HttpOnly session cookie and CSRF header work with no CORS configuration. Server components call FastAPI directly, forwarding the session cookie | Typed, component-based UI that is easier to grow into the chat, admin and audit screens; same-origin proxy keeps the cookie model unchanged | Jinja2 + HTMX (the original choice: one language, but weaker for a portfolio-grade UI); Streamlit (weak multi-user auth); a separate SPA on another origin (needs CORS and cross-site cookies) |
 | Logging | `structlog`, JSON output (uvicorn logs routed through it; `httpx`/`httpcore` held at WARNING because they log full URLs) | Structured logs with request ID and severity | stdlib logging with hand-written formatter |
 | Tooling | `uv`, `ruff` (lint + format), `mypy`, `pytest`, `hypothesis` (property tests for access rules), `httpx2` (Starlette's test client; approved 2026-12-04) | Fast, standard | — |
 | Containers / CI | Multi-stage Dockerfile; Docker Compose (db + migrate + app); GitHub Actions (ruff, mypy on `app` and `tests`, pytest with a ParadeDB service container; for `web/`: ESLint, `tsc --noEmit`, `next build`) | Required by project standards | — |
@@ -57,9 +58,9 @@ flowchart LR
     ACC -->|"SQL with access filter"| DB[("Postgres (ParadeDB)<br/>pg_search + pgvector")]
     ING --> DB
     AUD -->|INSERT only| DB
-    ING -->|/api/embed| OLL["Ollama (host)<br/>nomic-embed-text + qwen3.5:2b"]
-    RET -->|"/api/embed (query)"| OLL
-    ANS -->|/api/chat| OLL
+    ING -->|embed documents| LLM["Model provider<br/>Groq / Gemini (cloud) or Ollama (host)"]
+    RET -->|"embed query"| LLM
+    ANS -->|chat, JSON schema| LLM
 ```
 
 ### Query flow
@@ -219,7 +220,7 @@ The catalog step (`python -m app.db.manage catalog`, added in the UI round after
 - `brain_app` may only `INSERT` and `SELECT` on `audit_log`.
 - A trigger raises an error on `UPDATE`, `DELETE`, or `TRUNCATE` of `audit_log`, even for the owner role. Only a superuser, or the owner deliberately disabling the trigger, can get around it; neither credential is given to the app.
 - Audit rows keep chunk and document IDs after a document is deleted, and the document title is copied into `details`.
-- A hash chain over audit rows (tamper evidence) is a stretch goal.
+- **Hash chain (migration 0003, added 2026-12-20):** each tenant's rows form a SHA-256 chain. A `BEFORE INSERT` trigger sets `chain_seq` (1, 2, 3… per tenant), `prev_hash` (the previous row's hash; NULL for the first) and `row_hash = sha256(prev_hash || utf8(audit_log_payload(row)))`, replacing anything the caller sent. `audit_log_payload` serialises every column as length-prefixed text. A per-tenant advisory lock held until commit serialises writers, and `UNIQUE (tenant_id, chain_seq)` stops forks. `app/audit/chain.py` recomputes the chain in Python. It detects any edited, deleted or reordered row that was not followed by rewriting every later hash; someone with owner or superuser access could rewrite the whole chain, so anchoring the head hash outside the database is the next step (not in the MVP). Deleting the newest rows is only detectable against a previously recorded head hash.
 
 ## 8. API contracts
 
@@ -247,15 +248,16 @@ Status codes: 400 (malformed request), 401 (not logged in or bad credentials), 4
 | `DELETE /api/admin/documents/{id}` | admin | — | 204 |
 | `GET/POST /api/admin/users`, `PATCH /api/admin/users/{id}` | admin | `{email, password, role, group_ids}` / `{role?, group_ids?, is_active?}` | User objects (never the password hash) |
 | `GET/POST /api/admin/groups` | admin | `{name, kind}` | Group objects |
-| `GET /api/audit` | auditor | `?user_id&from&to&event_type&cursor` (T11) | Audit records, own tenant only. The first version (UI round) takes only `?limit` (1–200, default 100) and returns `{events: [{id, occurred_at, event_type, user: {id, name, email} \| null, details}]}`, newest first |
-| `GET /health` | public | — | `{status, db, ollama}`. 200 only when every dependency is reachable, otherwise 503 with each dependency's status; no internal details |
+| `GET /api/audit` | auditor, admin | `?user_id&from&to&event_type&cursor` (T11) | Audit records, own tenant only. Current version: `?limit` (1–200, default 100), newest first: `{events: [{id, chain_seq, row_hash (hex), occurred_at, event_type, user: {id, name, email} \| null, details}]}`. Admins were added on 2026-12-20 at the user's request (separation of duties is not modelled) |
+| `GET /api/audit/verify` | auditor, admin | — | `{ok, rows, head_hash, first_bad_seq, problem}`: the tenant's hash chain recomputed now; `Cache-Control: no-store` |
+| `GET /health` | public | — | `{status, db, ollama, llm_provider, embedding_provider}`; `ollama` is `not_used` unless a provider is `ollama`. Cloud providers are not probed (a probe would spend quota on every check; their failures surface as 503s on real requests). 200 only when every dependency in use is reachable, otherwise 503; no internal details |
 
 - **Cookies:** `HttpOnly`, `SameSite=Lax`, `Secure` outside local development. The session lifetime is 8 hours.
 - **CSRF:** every state-changing request (POST, PUT, PATCH, DELETE) by a logged-in user needs an `X-CSRF-Token` header matching the session's token, compared in constant time. The check lives in the `get_current_user` dependency, so a new endpoint cannot forget it. The frontend reads the token from `GET /api/me`. Login has no session yet; it accepts only `application/json`, which a cross-site HTML form cannot send, and the cookie is `SameSite=Lax`.
 - **Principal:** loaded from the database on every request (session → active user → tenant → groups). Every route works only with `principal.tenant_id`; request bodies never carry a tenant, role or group list (`extra="forbid"`).
 - **Role guard:** `require_role("employee" | "admin" | "auditor", ...)` returns 403 for any other role. There is no "superuser" role and no bypass.
-- **Frontend pages** (`web/`): `/login` (persona picker plus email sign-in), `/` (Library: the documents the user can read), `/ask` (query; placeholder until T09), `/documents` (Access control, admin: every document, who can read it, and what the admin can read), `/audit` (auditor). Pages hide links the role cannot use, but the API enforces every check; the UI is never the access control. A 403 or 404 from the API renders the not-found page.
-- **Demo mode** (`web/`): active under `npm run dev`, or under `npm start` only with `DEMO_MODE=true`. `/login` then lists the seeded people from `data/corpus/manifest.json`, each with an access strip (one cell per company document). Choosing one calls a server action that checks the email is a seeded persona, performs the real `POST /api/auth/login` with `DEMO_USER_PASSWORD`, and sets the returned session cookie. The password stays on the Next.js server and is never sent to the browser. Outside demo mode only email sign-in is shown.
+- **Frontend pages** (`web/`, Glean × Onyx style since 2026-12-20): `/login` (email and password; in demo mode also the seeded people), `/` (centered search with starter questions and a collapsible Answer Receipt: documents in scope, chunks excluded by access, timings, citations; asking is wired in T09), `/vault` (Document Vault: readable documents; admins can switch to the whole company with who can read each), `/security` (Security & Canary Proof: the user's access, the exact filter, and what the leak tests check), `/audit` (Audit Ledger, auditor and admin: chain status plus entries). A collapsible sidebar (state in a `sidebar` cookie) holds New Search, navigation, this tab's recent searches (sessionStorage only), and status badges from `/health`; an "MCP server: not built" badge is shown honestly because no MCP server exists. A 403 or 404 from the API renders the not-found page; hiding links is courtesy, the API enforces every check.
+- **Demo mode** (`web/`): active under `npm run dev`, or under `npm start` only with `DEMO_MODE=true`. `/login` and the top bar's "Switch Demo User" popover then list the seeded people from `data/corpus/manifest.json`, each with an access strip (one cell per company document). Choosing one calls a server action that checks the email is a seeded persona, performs the real `POST /api/auth/login` with `DEMO_USER_PASSWORD`, and sets the returned session cookie. The password stays on the Next.js server and is never sent to the browser. Outside demo mode only email sign-in is shown.
 - **Evaluation scripts** call the retrievers in-process, using a principal loaded for the question's `asked_as` user. No debug HTTP endpoint is exposed.
 
 ## 9. Security model
@@ -276,7 +278,7 @@ Status codes: 400 (malformed request), 401 (not logged in or bad credentials), 4
 
 - JSON logs via `structlog`. Fields: `timestamp`, `level`, `event`, `request_id` (from the `X-Request-ID` header or generated), `user_id`, `tenant_id`, `route`, `status`, `duration_ms`, and stage timings.
 - **Never logged:** question text, answer text, passwords, session tokens, document content. These live only in the audit table.
-- `/health` checks the DB with `SELECT 1` and Ollama with a cheap tags call, each with a short timeout.
+- `/health` checks the DB with `SELECT 1`, and Ollama (version call) only when a provider uses it, each with a short timeout.
 
 ## 11. Timeouts and failure handling
 
@@ -287,6 +289,7 @@ Status codes: 400 (malformed request), 401 (not logged in or bad credentials), 4
 | Ollama embed (query) | 15 s (measured p95 141 ms) | 503 |
 | Ollama embed (document batch of 8) | 60 s (measured 8.2 s for 8 chunks; headroom for a loaded CPU). Added as a separate setting in T05 | 503; upload rolled back |
 | Ollama chat | 120 s (CPU inference) | 503; failure written to audit with `status=error` |
+| Groq / Gemini connect / embed / chat | 5 s / 20 s / 60 s (`CLOUD_*_TIMEOUT_S`) | 503 (`LLMUnavailableError`); 401/429/5xx from the provider are logged by status only |
 | PDF parse | 30 s per file | 422 |
 
 ## 12. Evaluation design
@@ -318,9 +321,11 @@ Status codes: 400 (malformed request), 401 (not logged in or bad credentials), 4
 | D2 | Postgres (ParadeDB) holds both BM25 and vector | Separate search engines or in-process BM25 | Single enforcement point; no index sync |
 | D3 | `acl_set_id` scalar on each chunk | `group_ids[]` on each chunk | Documented filter pushdown for scalar = ANY(array) |
 | D4 | Exact vector scan | HNSW index | Filter-before-rank guaranteed; fast enough at demo scale |
-| D5 | Ollama + local models | Hosted LLM APIs | No API key; $0 budget |
+| D5 | Ollama + local models (changed 2026-12-20, see D8) | Hosted LLM APIs | No API key; $0 budget |
 | D6 | Server-side sessions | JWT | Immediate revocation; no stale claims |
 | D7 | Next.js App Router frontend in `web/`, proxying `/api/*` to a JSON-only FastAPI (changed in T04 at the user's request; originally Jinja2 + HTMX) | Jinja2 + HTMX; a separate SPA origin with CORS | Better UI foundation for the portfolio; the same-origin rewrite keeps HttpOnly cookies and CSRF simple. Cost: a second toolchain (Node) and a second CI job |
+| D8 | Pluggable providers: Groq or Gemini (cloud, free tiers) by default when a key is set, Ollama optional (2026-12-20, at the user's request: local Ollama and Docker slow the laptop) | Ollama only; vendor SDKs | Faster answers without local CPU load. Trade-off: questions and the retrieved passages leave the machine and go to the provider. Acceptable for the fictional corpus; for real data use Ollama or a provider with a data-processing agreement |
+| D9 | Per-tenant SHA-256 hash chain on `audit_log`, computed by a database trigger | Hashes computed in app code; no chain | A trigger cannot be skipped by any code path; per-tenant chains match what each tenant's auditor may see |
 | D8 | Abstain via LLM structured output + zero-candidate short-circuit | Threshold on RRF score | RRF scores are uncalibrated |
 | D9 | Single-turn Q&A | Conversation memory | Removes a leak path and scope |
 | D10 | Database-enforced append-only audit log | App-level convention | Verifiable; strong audit story |
@@ -332,6 +337,7 @@ Status codes: 400 (malformed request), 401 (not logged in or bad credentials), 4
 | The `paradedb/paradedb` image includes `pgvector`, and which Postgres version it runs | **Verified in T00:** `0.27.1-pg18` runs Postgres 18.7 and ships `pg_search` 0.27.1 and `vector` 0.8.6 |
 | `nomic-embed-text` dimension (expected 768) and required task prefixes | **Verified in T01:** 768 dimensions (model card and a live test); prefixes are required per the model card ("the text prompt *must* include a task instruction prefix") |
 | Ollama default `num_ctx`; JSON-schema output reliability of candidate models | **Verified in T01:** the default depends on VRAM per Ollama docs (4k below 24 GiB). We send `num_ctx` (4096) on every request, so the default does not apply. Prompts used about 200–370 tokens and none reached the limit. JSON-schema output was valid in 30 of 30 responses (10 prompts × 3 models) |
+| Groq and Gemini request/response shapes, model IDs, structured output, embedding dimensions | Read from the providers' docs on 2026-12-20 and covered by fake-transport tests. **Not yet verified against the real APIs** (no key on the dev machine) |
 | `pg_search` plain-text match function; filter pushdown for `tenant_id` and `acl_set_id`; top-k behaviour under filters | T06 |
 
 Sources read on 2026-12-03: ParadeDB README (AGPL-3.0 licence), ParadeDB docs on filtering and self-hosted install ("As of 0.25.0, pg_search relies on pgvector's vector type"), Ollama API docs (`/api/embed`; `/api/chat` `format` accepts a JSON schema; `prompt_eval_count` / `eval_count`), Ollama `nomic-embed-text` library page (2K context).

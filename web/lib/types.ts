@@ -25,10 +25,41 @@ export type DocumentItem = {
 
 export type AuditEvent = {
   id: number;
+  chain_seq: number;
+  row_hash: string; // hex SHA-256
   occurred_at: string;
   event_type: string;
   user: { id: number; name: string; email: string } | null;
   details: Record<string, unknown>;
+};
+
+export type ChainReport = {
+  ok: boolean;
+  rows: number;
+  head_hash: string | null;
+  first_bad_seq: number | null;
+  problem: string | null;
+};
+
+export type Health = {
+  status: "ok" | "unavailable";
+  db: "ok" | "unavailable";
+  ollama: "ok" | "unavailable" | "not_used";
+  llm_provider: string;
+  embedding_provider: string;
+};
+
+// POST /api/query (T09). Not implemented by the API yet: the Search page renders its
+// Answer Receipt from this shape once it is.
+export type Citation = { chunk_id: number; document_id: string; title: string; snippet: string };
+export type QueryResponse = {
+  status: "answered" | "not_enough_evidence";
+  answer: string | null;
+  citations: Citation[];
+  request_id: string;
+  timings_ms: { retrieve?: number; generate?: number; total?: number };
+  // Chunks the access filter removed before ranking, so the model never saw them.
+  excluded_by_access?: number;
 };
 
 export type ApiError = {

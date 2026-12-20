@@ -1,72 +1,85 @@
-// Shared building blocks for workspace pages: page headers, facts, access chips and tables.
+// Shared building blocks for workspace pages: headers, facts, access chips and tables.
 
 import type { DocumentItem } from "@/lib/types";
 
 /** Placeholder shown while a page's session-bound data streams in. */
-export function PageSkeleton({ eyebrow }: { eyebrow: string }) {
+export function PageSkeleton({ title }: { title: string }) {
   return (
-    <div aria-busy="true" aria-label="Loading">
-      <p className="font-mono text-[12px] tracking-wide text-muted">{eyebrow}</p>
-      <div className="mt-4 h-9 w-2/3 max-w-[520px] bg-wash" />
-      <div className="mt-4 h-4 w-full max-w-[600px] bg-wash" />
-      <div className="mt-10 h-16 border-y border-hairline" />
-      <div className="mt-8 h-[360px] border border-hairline bg-panel" />
+    <div aria-busy="true" aria-label="Loading" className="mx-auto max-w-[1080px]">
+      <h1 className="text-[26px] font-semibold tracking-[-0.02em]">{title}</h1>
+      <div className="mt-3 h-4 w-full max-w-[560px] rounded bg-wash" />
+      <div className="mt-8 h-20 rounded-lg border border-hairline" />
+      <div className="mt-6 h-[360px] rounded-lg border border-hairline" />
     </div>
   );
 }
 
 export function PageHeader({
-  eyebrow,
   title,
   children,
+  actions,
 }: {
-  eyebrow: string;
   title: string;
   children?: React.ReactNode;
+  actions?: React.ReactNode;
 }) {
   return (
-    <header className="mb-8">
-      <p className="font-mono text-[12px] tracking-wide text-muted">{eyebrow}</p>
-      <h1 className="mt-3 text-[34px] leading-[1.1] font-medium tracking-[-0.025em] sm:text-[40px]">
-        {title}
-      </h1>
-      {children && (
-        <div className="mt-3 max-w-[68ch] text-[15px] leading-6 text-muted">{children}</div>
-      )}
+    <header className="mb-7 flex flex-wrap items-end justify-between gap-4">
+      <div className="min-w-0">
+        <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.02em]">{title}</h1>
+        {children && (
+          <div className="mt-2 max-w-[70ch] text-[14px] leading-6 text-muted">{children}</div>
+        )}
+      </div>
+      {actions}
     </header>
   );
 }
 
-/** A row of real, labelled numbers separated by hairlines. */
+/** A row of real, labelled numbers. */
 export function Facts({ items }: { items: { value: React.ReactNode; label: string }[] }) {
   return (
-    <dl className="mb-8 grid border-y border-hairline sm:grid-flow-col sm:auto-cols-fr">
+    <dl className="mb-7 grid overflow-hidden rounded-lg border border-hairline sm:auto-cols-fr sm:grid-flow-col">
       {items.map((item, i) => (
         <div
           key={item.label}
-          className={`py-4 sm:px-5 ${i === 0 ? "sm:pl-0" : "border-t border-hairline sm:border-t-0 sm:border-l"}`}
+          className={`px-5 py-4 ${i === 0 ? "" : "border-t border-hairline sm:border-t-0 sm:border-l"}`}
         >
           <dt className="text-[12px] text-muted">{item.label}</dt>
-          <dd className="mt-1 font-mono text-[22px] leading-none tracking-[-0.02em]">{item.value}</dd>
+          <dd className="mt-1 text-[22px] leading-none font-semibold tracking-[-0.02em] tabular-nums">
+            {item.value}
+          </dd>
         </div>
       ))}
     </dl>
   );
 }
 
+type Tone = "neutral" | "accent" | "alert";
+const TONES: Record<Tone, string> = {
+  neutral: "border-hairline text-muted",
+  accent: "border-accent/25 bg-accent-wash text-accent",
+  alert: "border-alert/25 bg-alert-wash text-alert",
+};
+
+export function Chip({ children, tone = "neutral" }: { children: React.ReactNode; tone?: Tone }) {
+  return (
+    <span
+      className={`inline-flex items-center rounded border px-1.5 py-px font-mono text-[11px] whitespace-nowrap ${TONES[tone]}`}
+    >
+      {children}
+    </span>
+  );
+}
+
 export function AccessChip({ access }: { access: DocumentItem["access"] }) {
-  if (access.visibility === "tenant") {
-    return <span className="font-mono text-[11px] text-muted">everyone</span>;
-  }
+  if (access.visibility === "tenant") return <Chip>everyone</Chip>;
   return (
     <span className="flex flex-wrap gap-1">
       {access.groups.map((g) => (
-        <span
-          key={g.slug}
-          className="border border-access/30 bg-access-wash px-1.5 py-px font-mono text-[11px] text-access"
-        >
+        <Chip key={g.slug} tone="accent">
           {g.slug}
-        </span>
+        </Chip>
       ))}
     </span>
   );
@@ -106,7 +119,7 @@ export function Table({
   children: React.ReactNode;
 }) {
   return (
-    <div className="overflow-x-auto border border-hairline bg-panel">
+    <div className="overflow-x-auto rounded-lg border border-hairline">
       <table className="w-full min-w-[720px] table-fixed border-collapse text-left text-[13px]">
         {widths && (
           <colgroup>
@@ -115,10 +128,10 @@ export function Table({
             ))}
           </colgroup>
         )}
-        <thead>
+        <thead className="bg-side">
           <tr className="border-b border-hairline">
             {head.map((h) => (
-              <th key={h} scope="col" className="px-4 py-2.5 text-[12px] font-normal text-muted">
+              <th key={h} scope="col" className="px-4 py-2.5 text-[12px] font-medium text-muted">
                 {h}
               </th>
             ))}
@@ -130,7 +143,7 @@ export function Table({
   );
 }
 
-export const rowClass = "border-b border-hairline last:border-b-0 hover:bg-wash/60";
+export const rowClass = "border-b border-hairline last:border-b-0 hover:bg-side/60";
 export const cellClass = "px-4 py-3 align-baseline";
 
 export function DocumentTitle({ doc }: { doc: DocumentItem }) {
@@ -141,5 +154,27 @@ export function DocumentTitle({ doc }: { doc: DocumentItem }) {
         {doc.filename}
       </span>
     </>
+  );
+}
+
+export function Section({
+  title,
+  count,
+  children,
+}: {
+  title: string;
+  count?: number;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="mb-9">
+      <h2 className="mb-3 flex items-baseline gap-2 text-[15px] font-semibold tracking-[-0.01em]">
+        {title}
+        {count !== undefined && (
+          <span className="text-[12px] font-normal text-faint tabular-nums">{count}</span>
+        )}
+      </h2>
+      {children}
+    </section>
   );
 }
