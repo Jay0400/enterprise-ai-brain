@@ -6,7 +6,7 @@ Newest entry first. Only what actually happened. Metrics come from real command 
 
 ### 2026-12-20: [T04 follow-up] Cloud model providers, hash-chained audit log, Glean × Onyx UI
 
-- **Status:** Done (local checks without Postgres pass; database tests green in GitHub CI; final CI run recorded below)
+- **Status:** Done (local checks without Postgres pass; full suite green in GitHub CI on 2026-12-20)
 - **Built:**
   - **Model providers:** `LLM_PROVIDER=groq|gemini|ollama` and `EMBEDDING_PROVIDER=gemini|ollama` behind `ChatProvider` / `EmbeddingProvider` (`app/llm/provider.py`, `registry.py`, `groq.py`, `gemini.py`, `local.py`). Auto-selection from the API keys that are set; startup fails if a chosen provider has no key. `ollama.py` is unchanged. `/health` checks Ollama only when it is used and reports the provider names.
   - **Audit hash chain (migration 0003):** per-tenant `chain_seq`, `prev_hash`, `row_hash` computed by a `BEFORE INSERT` trigger under an advisory lock; existing rows backfilled. `app/audit/chain.py` verifies; `GET /api/audit/verify`; audit endpoints now open to admins as well as auditors.
@@ -29,6 +29,7 @@ Newest entry first. Only what actually happened. Metrics come from real command 
 - **Verification:**
   - Local, no Postgres: `uv run ruff format --check .` → 78 files already formatted; `uv run ruff check .` → all checks passed; `uv run mypy app tests` → no issues in 68 source files; `uv run pytest -q -m "not integration and not ollama"` → 118 passed, 115 deselected.
   - GitHub Actions run 50637360298 (branch `wip/llm-providers-audit-chain`, backend changes): all 3 jobs succeeded; `uv run pytest -m "not ollama"` → 230 passed, 3 deselected, including 8 new hash-chain tests (edit, delete, rehash, 6 concurrent writers × 10 inserts, backfill) and the updated audit API tests.
+  - GitHub Actions run 50639183963 on commit fac0720 (the finished round): all 3 jobs succeeded; `uv run pytest -m "not ollama"` → 230 passed, 3 deselected.
   - `web/`: `npm run lint`, `npm run typecheck`, `npm run build` pass; no `fonts.googleapis`/`fonts.gstatic` reference in `.next`.
   - Manual: headless Edge screenshots (against the stub API) of `/login`, Search, Document Vault (both views), Security & Canary Proof, Audit Ledger, the Switch Demo User popover and the collapsed sidebar.
   - Not verified: Groq and Gemini against their real APIs (no key on this machine).
