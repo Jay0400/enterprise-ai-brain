@@ -11,6 +11,9 @@ docs
 tests
 eval
 data
-!data/corpus/manifest.json
 *.md
 web
+# The setup command seeds users and loads the document catalog from the frozen corpus
+# (about 0.6 MB). Listed last so these exceptions win over `data` and `*.md` above.
+!data/corpus
+!data/corpus/**

@@ -13,19 +13,44 @@ export type Me = {
   session_expires_at: string;
 };
 
+export type DocumentItem = {
+  id: string;
+  title: string;
+  filename: string;
+  mime_type: string;
+  size_bytes: number;
+  updated_at: string;
+  access: { visibility: "tenant" | "groups"; groups: { slug: string; name: string }[] };
+};
+
+export type AuditEvent = {
+  id: number;
+  occurred_at: string;
+  event_type: string;
+  user: { id: number; name: string; email: string } | null;
+  details: Record<string, unknown>;
+};
+
 export type ApiError = {
   error: { code: string; message: string; request_id: string | null };
 };
 
-export type DemoAccount = {
+// Demo personas, built from the frozen corpus manifest (development / demo mode only).
+export type Persona = {
   email: string;
   name: string;
   role: Role;
-  groups: string[];
+  note: string;
+  groups: { slug: string; name: string }[];
+  readable: number;
+  // One entry per tenant document, tenant-wide documents first: true when readable.
+  strip: boolean[];
 };
 
-export type DemoTenant = {
+export type PersonaTenant = {
   slug: string;
   name: string;
-  accounts: DemoAccount[];
+  documents: number;
+  groups: number;
+  personas: Persona[];
 };

@@ -20,8 +20,8 @@ RUN useradd --system --uid 10001 --no-create-home appuser
 WORKDIR /srv
 COPY --from=builder /srv/.venv ./.venv
 COPY --from=builder /srv/app ./app
-# The seed reads the corpus manifest (tenants, groups, users); no documents are copied.
-COPY data/corpus/manifest.json ./data/corpus/manifest.json
+# The frozen corpus: the seed reads its manifest, the catalog loads its documents.
+COPY data/corpus ./data/corpus
 USER appuser
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=3 \

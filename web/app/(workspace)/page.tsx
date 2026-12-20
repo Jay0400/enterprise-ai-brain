@@ -1,77 +1,104 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
-import { NotYetBuilt, PageHeader, Panel } from "@/components/panel";
-import { requireMe } from "@/lib/api";
-import type { Me } from "@/lib/types";
+import {
+  AccessChip,
+  DocumentTitle,
+  Facts,
+  PageHeader,
+  Table,
+  cellClass,
+  fileSize,
+  fileType,
+  rowClass,
+  PageSkeleton,
+} from "@/components/ui";
+import { apiGet, requireMe } from "@/lib/api";
+import type { DocumentItem } from "@/lib/types";
 
-export const metadata: Metadata = { title: "Query" };
+export const metadata: Metadata = { title: "Library" };
 
-function formatUtc(iso: string): string {
-  // Deterministic on server and client: no locale or time-zone dependence.
-  return `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
+export default function LibraryPage() {
+  return (
+    <Suspense fallback={<PageSkeleton eyebrow="LIBRARY" />}>
+      <Library />
+    </Suspense>
+  );
 }
 
-export default async function QueryPage() {
+async function Library() {
   const me = await requireMe();
+  const { documents } = await apiGet<{ documents: DocumentItem[] }>("/api/documents");
+
+  const viaGroups = documents.filter((d) => d.access.visibility === "groups");
+  const shared = documents.filter((d) => d.access.visibility === "tenant");
+  const myGroups = me.groups.map((g) => g.name).join(", ");
 
   return (
     <>
-      <PageHeader
-        title="Query"
-        description="Ask a question and get an answer that cites only documents your groups are allowed to read."
+      <PageHeader eyebrow={`LIBRARY · ${me.tenant.slug}`} title={`${documents.length} documents you can read`}>
+        Everything else at {me.tenant.name} is filtered out by the database before it can be
+        listed, searched or shown to the AI model. This list comes straight from{" "}
+        <code className="font-mono text-[13px] text-ink">GET /api/documents</code> for your session.
+      </PageHeader>
+
+      <Facts
+        items={[
+          { value: documents.length, label: "readable by you" },
+          { value: shared.length, label: `shared with everyone at ${me.tenant.slug}` },
+          { value: viaGroups.length, label: myGroups ? `through ${myGroups}` : "through groups (you have none)" },
+        ]}
       />
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <Panel title="Ask">
-          <NotYetBuilt
-            what="Question answering is not available yet: retrieval is built first, then cited answers."
-            task="T06–T09"
-          />
-        </Panel>
-        <AccessPanel me={me} />
-      </div>
+
+      {viaGroups.length > 0 && (
+        <Section title="Through your groups" count={viaGroups.length}>
+          <DocumentRows documents={viaGroups} />
+        </Section>
+      )}
+      <Section title={`Shared with everyone at ${me.tenant.name}`} count={shared.length}>
+        <DocumentRows documents={shared} />
+      </Section>
     </>
   );
 }
 
-function AccessPanel({ me }: { me: Me }) {
-  const expires = new Date(me.session_expires_at).toISOString();
+function Section({
+  title,
+  count,
+  children,
+}: {
+  title: string;
+  count: number;
+  children: React.ReactNode;
+}) {
   return (
-    <Panel title="Your access" meta="from /api/me">
-      <dl className="grid grid-cols-[88px_minmax(0,1fr)] gap-x-3 gap-y-3 text-[13px]">
-        <dt className="text-muted">User</dt>
-        <dd className="min-w-0">
-          <span className="block">{me.name}</span>
-          <span className="block truncate font-mono text-[12px] text-muted">{me.email}</span>
-        </dd>
+    <section className="mb-10">
+      <h2 className="mb-3 flex items-baseline gap-3 text-[17px] font-medium tracking-[-0.01em]">
+        {title}
+        <span className="font-mono text-[12px] font-normal text-muted">{count}</span>
+      </h2>
+      {children}
+    </section>
+  );
+}
 
-        <dt className="text-muted">Tenant</dt>
-        <dd>
-          <span className="block">{me.tenant.name}</span>
-          <span className="block font-mono text-[12px] text-muted">{me.tenant.slug}</span>
-        </dd>
-
-        <dt className="text-muted">Role</dt>
-        <dd className="font-mono text-[12px]">{me.role}</dd>
-
-        <dt className="text-muted">Groups</dt>
-        <dd>
-          {me.groups.length ? (
-            <ul className="space-y-1">
-              {me.groups.map((g) => (
-                <li key={g.slug} className="flex items-baseline justify-between gap-2">
-                  <span className="font-mono text-[12px]">{g.slug}</span>
-                  <span className="text-[11px] text-muted">{g.kind}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <span className="text-muted">None: tenant-wide documents only.</span>
-          )}
-        </dd>
-
-        <dt className="text-muted">Session</dt>
-        <dd className="font-mono text-[12px]">expires {formatUtc(expires)}</dd>
-      </dl>
-    </Panel>
+function DocumentRows({ documents }: { documents: DocumentItem[] }) {
+  return (
+    <Table head={["Document", "Type", "Access", "Size"]} widths={["auto", "80px", "240px", "100px"]}>
+      {documents.map((doc) => (
+        <tr key={doc.id} className={rowClass}>
+          <td className={cellClass}>
+            <DocumentTitle doc={doc} />
+          </td>
+          <td className={`${cellClass} font-mono text-[11px] text-muted`}>{fileType(doc.mime_type)}</td>
+          <td className={cellClass}>
+            <AccessChip access={doc.access} />
+          </td>
+          <td className={`${cellClass} font-mono text-[11px] whitespace-nowrap text-muted`}>
+            {fileSize(doc.size_bytes)}
+          </td>
+        </tr>
+      ))}
+    </Table>
   );
 }

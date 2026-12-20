@@ -1,11 +1,12 @@
 """Database setup CLI.
 
 Usage:
-    uv run python -m app.db.manage setup       # bootstrap + migrate + seed (idempotent)
+    uv run python -m app.db.manage setup       # bootstrap + migrate + seed + catalog (idempotent)
     uv run python -m app.db.manage bootstrap   # roles, schema, extensions (superuser)
     uv run python -m app.db.manage migrate     # alembic upgrade head (as brain_owner)
     uv run python -m app.db.manage downgrade   # alembic downgrade to base, or --to REVISION
     uv run python -m app.db.manage seed        # tenants, groups, users from the corpus manifest
+    uv run python -m app.db.manage catalog     # corpus documents and their access settings
     uv run python -m app.db.manage current     # print the applied migration revision
 
 Reads DATABASE_ADMIN_URL, MIGRATION_DATABASE_URL, DATABASE_URL and SEED_USER_PASSWORD
@@ -26,6 +27,7 @@ from sqlalchemy import create_engine
 from app.core.config import AdminSettings, ConfigError, load_admin_settings
 from app.core.logging import configure_logging, get_logger
 from app.db.bootstrap import bootstrap
+from app.db.catalog import load_catalog
 from app.db.seed import seed
 from app.eval.corpus import CORPUS_DIR, load_manifest
 
@@ -82,10 +84,28 @@ def run_seed(settings: AdminSettings, manifest_dir: Path = CORPUS_DIR) -> None:
     )
 
 
+def run_catalog(settings: AdminSettings, corpus_dir: Path = CORPUS_DIR) -> None:
+    engine = create_engine(
+        settings.migration_database_url.get_secret_value(),
+        connect_args={"connect_timeout": settings.db_connect_timeout_s},
+    )
+    try:
+        result = load_catalog(engine, load_manifest(corpus_dir), corpus_dir)
+    finally:
+        engine.dispose()
+    logger.info(
+        "catalog_done",
+        created=result.created,
+        updated=result.updated,
+        unchanged=result.unchanged,
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Database setup")
     parser.add_argument(
-        "command", choices=["setup", "bootstrap", "migrate", "downgrade", "seed", "current"]
+        "command",
+        choices=["setup", "bootstrap", "migrate", "downgrade", "seed", "catalog", "current"],
     )
     parser.add_argument("--to", default=None, help="target revision for migrate/downgrade")
     args = parser.parse_args(argv)
@@ -116,6 +136,8 @@ def main(argv: list[str] | None = None) -> int:
         except ConfigError as exc:
             logger.error("config_error", detail=str(exc))
             return 1
+    if args.command in {"setup", "catalog"}:
+        run_catalog(settings)
     if args.command == "current":
         print(current_revision(owner) or "none")
     return 0

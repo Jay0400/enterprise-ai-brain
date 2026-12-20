@@ -1,7 +1,7 @@
 # Architecture: Enterprise AI Brain (core)
 
 **Status:** Approved 2026-12-04; updated during Phase 2
-**Last updated:** 2026-12-10 (T02: corpus-v1 manifest format and PDF generation)
+**Last updated:** 2026-12-20 (UI round after T04: document catalog, read-only document and audit APIs, persona picker)
 
 ## 1. Design principles
 
@@ -210,7 +210,9 @@ erDiagram
 
 The app never receives the owner or superuser credentials: `AdminSettings` (setup CLI only) rejects a `DATABASE_URL` that is not `brain_app` and a `MIGRATION_DATABASE_URL` that is not `brain_owner`.
 
-`setup` runs bootstrap, then migrations, then the seed. All three are idempotent. The seed upserts tenants and groups by slug and users by email, sets a password (`SEED_USER_PASSWORD`, argon2id) only when it creates a user, makes each seeded user's memberships match the manifest, and refuses to move an email to another tenant.
+`setup` runs bootstrap, then migrations, then the seed, then the document catalog. All four are idempotent. The seed upserts tenants and groups by slug and users by email, sets a password (`SEED_USER_PASSWORD`, argon2id) only when it creates a user, makes each seeded user's memberships match the manifest, and refuses to move an email to another tenant.
+
+The catalog step (`python -m app.db.manage catalog`, added in the UI round after T04) checks each corpus file's SHA-256 against the manifest (a mismatch aborts with `CatalogError`), resolves its ACL set, and upserts the `documents` row by (`tenant_id`, `external_id`). It writes no chunks: parsing, chunking and embedding arrive with T05, which will fill chunks for these same rows. The Docker image therefore includes `data/corpus/`.
 
 **Append-only audit log, enforced by the database:**
 
@@ -238,20 +240,22 @@ Status codes: 400 (malformed request), 401 (not logged in or bad credentials), 4
 | `POST /api/auth/logout` | any (CSRF) | — | 204; the session is revoked in the database and the cookie cleared |
 | `GET /api/me` | any | — | `{user_id, email, name, role, tenant: {slug, name}, groups: [{slug, name, kind}], csrf_token, session_expires_at}`; `Cache-Control: no-store` |
 | `POST /api/query` | any | `{question}` (1–1000 chars) | `{status, answer, citations: [{chunk_id, document_id, title, snippet}], request_id, timings_ms}` |
-| `GET /api/admin/documents` | admin | `?cursor` | Paginated document list with access settings |
+| `GET /api/documents` | any | — | `{documents: [{id, title, filename, mime_type, size_bytes, updated_at, access: {visibility, groups: [{slug, name}]}}]}`: only documents in the caller's allowed ACL sets (`app/access.py`), so admins get no bypass; `Cache-Control: no-store` (added in the UI round) |
+| `GET /api/admin/documents` | admin | `?cursor` (T05/T10) | Every document in the admin's tenant with its access settings. The first version (UI round) has the same shape as `GET /api/documents` and no pagination |
 | `POST /api/admin/documents` | admin | multipart: `file`, `visibility`, `group_ids[]` | 201 `{document_id, chunk_count}` |
 | `PATCH /api/admin/documents/{id}/access` | admin | `{visibility, group_ids}` | 200 updated document |
 | `DELETE /api/admin/documents/{id}` | admin | — | 204 |
 | `GET/POST /api/admin/users`, `PATCH /api/admin/users/{id}` | admin | `{email, password, role, group_ids}` / `{role?, group_ids?, is_active?}` | User objects (never the password hash) |
 | `GET/POST /api/admin/groups` | admin | `{name, kind}` | Group objects |
-| `GET /api/audit` | auditor | `?user_id&from&to&event_type&cursor` | Paginated audit records (own tenant only) |
+| `GET /api/audit` | auditor | `?user_id&from&to&event_type&cursor` (T11) | Audit records, own tenant only. The first version (UI round) takes only `?limit` (1–200, default 100) and returns `{events: [{id, occurred_at, event_type, user: {id, name, email} \| null, details}]}`, newest first |
 | `GET /health` | public | — | `{status, db, ollama}`. 200 only when every dependency is reachable, otherwise 503 with each dependency's status; no internal details |
 
 - **Cookies:** `HttpOnly`, `SameSite=Lax`, `Secure` outside local development. The session lifetime is 8 hours.
 - **CSRF:** every state-changing request (POST, PUT, PATCH, DELETE) by a logged-in user needs an `X-CSRF-Token` header matching the session's token, compared in constant time. The check lives in the `get_current_user` dependency, so a new endpoint cannot forget it. The frontend reads the token from `GET /api/me`. Login has no session yet; it accepts only `application/json`, which a cross-site HTML form cannot send, and the cookie is `SameSite=Lax`.
 - **Principal:** loaded from the database on every request (session → active user → tenant → groups). Every route works only with `principal.tenant_id`; request bodies never carry a tenant, role or group list (`extra="forbid"`).
 - **Role guard:** `require_role("employee" | "admin" | "auditor", ...)` returns 403 for any other role. There is no "superuser" role and no bypass.
-- **Frontend pages** (`web/`): `/login`, `/` (query), `/documents` (admin), `/audit` (auditor). Pages hide tabs the role cannot use, but the API enforces every check; the UI is never the access control.
+- **Frontend pages** (`web/`): `/login` (persona picker plus email sign-in), `/` (Library: the documents the user can read), `/ask` (query; placeholder until T09), `/documents` (Access control, admin: every document, who can read it, and what the admin can read), `/audit` (auditor). Pages hide links the role cannot use, but the API enforces every check; the UI is never the access control. A 403 or 404 from the API renders the not-found page.
+- **Demo mode** (`web/`): active under `npm run dev`, or under `npm start` only with `DEMO_MODE=true`. `/login` then lists the seeded people from `data/corpus/manifest.json`, each with an access strip (one cell per company document). Choosing one calls a server action that checks the email is a seeded persona, performs the real `POST /api/auth/login` with `DEMO_USER_PASSWORD`, and sets the returned session cookie. The password stays on the Next.js server and is never sent to the browser. Outside demo mode only email sign-in is shown.
 - **Evaluation scripts** call the retrievers in-process, using a principal loaded for the question's `asked_as` user. No debug HTTP endpoint is exposed.
 
 ## 9. Security model
@@ -303,7 +307,7 @@ Status codes: 400 (malformed request), 401 (not logged in or bad credentials), 4
 ## 13. Deployment
 
 - **Frontend:** `web/` runs with `npm run dev` on port 3100 (3000 is taken on the dev machine) and proxies `/api/*` to `API_ORIGIN` (default `http://localhost:8000`, i.e. `uv run uvicorn app.main:app` on the host; use `http://127.0.0.1:8010` for the Compose app). A container image for `web/` is not built yet.
-- **MVP:** local only. Docker Compose runs `db` (ParadeDB image), a one-shot `migrate` service (`python -m app.db.manage setup`, same image), and `app`, which starts only after `migrate` exits successfully. Both are bound to 127.0.0.1 only: DB on host port 15432, app on 8010. The usual ports are taken on the dev machine, and 55432 falls in a Windows-reserved range. Ollama runs natively on the Windows host, and the app reaches it at `http://host.docker.internal:11434` (verified in T01 with Ollama on its default 127.0.0.1 binding; `extra_hosts: host-gateway` makes the same name work on Linux). A Compose profile for an Ollama container is provided for non-Windows hosts.
+- **MVP:** local only. Docker Compose runs `db` (ParadeDB image), a one-shot `migrate` service (`python -m app.db.manage setup`, same image, which includes `data/corpus/` for the catalog step), and `app`, which starts only after `migrate` exits successfully. Both are bound to 127.0.0.1 only: DB on host port 15432, app on 8010. The usual ports are taken on the dev machine, and 55432 falls in a Windows-reserved range. Ollama runs natively on the Windows host, and the app reaches it at `http://host.docker.internal:11434` (verified in T01 with Ollama on its default 127.0.0.1 binding; `extra_hosts: host-gateway` makes the same name work on Linux). A Compose profile for an Ollama container is provided for non-Windows hosts.
 - **Phase 3 (to be decided):** no free host runs a 3B model well. Options are a free-tier VM with enough RAM for CPU inference (verify current offers then), or local only plus a recorded demo. ParadeDB lists Render, Fly.io, Railway, and DigitalOcean as supported PaaS targets for the database.
 
 ## 14. Decisions (ADR-lite)

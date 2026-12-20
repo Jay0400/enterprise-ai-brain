@@ -120,6 +120,8 @@ uv run ruff format --check . && uv run ruff check . && uv run mypy app && uv run
 
 ### - [ ] T05: Admin uploads a document with access settings
 
+> **Partly pulled forward (UI round after T04, 2026-12-20):** the `catalog` command loads the corpus `documents` rows and ACL sets (no chunks), and a first `GET /api/admin/documents` (no pagination) backs the read-only Access control page. Still to do here: upload, parsing, chunking, embedding, bulk ingest into chunks, pagination.
+
 - **Story:** As an admin, I upload a file, choose tenant-wide or specific groups, and it becomes searchable.
 - **Scope:**
   - `POST`/`GET /api/admin/documents`.
@@ -135,6 +137,8 @@ uv run ruff format --check . && uv run ruff check . && uv run mypy app && uv run
 - **Metrics:** ingestion time for the full corpus; chunk count.
 
 ### - [ ] T06: Access-filtered BM25 retrieval + leak matrix (retrieval layer)
+
+> **Partly pulled forward (UI round after T04):** `app/access.py` (`allowed_acl_set_ids`) exists and backs `GET /api/documents`, with a document-level leak matrix over all 14 seeded users. The chunk-level filter, BM25 retriever and the tests below are still to do.
 
 - **Story:** As an employee, keyword search only ever considers chunks I am allowed to read.
 - **Scope:**
@@ -199,6 +203,8 @@ uv run ruff format --check . && uv run ruff check . && uv run mypy app && uv run
   - Non-admin → 403.
 
 ### - [ ] T11: Auditor views the audit log
+
+> **Partly pulled forward (UI round after T04):** `GET /api/audit?limit=` (newest first, own tenant only, auditor only) and a read-only `/audit` page exist. Filters, cursor pagination and query events are still to do.
 
 - **Story:** As an auditor, I see who asked what, when, the answer, and the cited documents, for my tenant only.
 - **Scope:** `GET /api/audit` with filters and cursor pagination; audit page in `web/` (`/audit`).

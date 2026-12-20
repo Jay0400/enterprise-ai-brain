@@ -1,17 +1,29 @@
 @import "tailwindcss";
 
 /*
- * Design tokens: a light, editorial engineering workbench.
- * Flat surfaces separated by 1px hairlines; no shadows, gradients or dark mode.
+ * Design tokens: a bold, light engineering workbench.
+ * Warm off-white canvas, white panels on 1px hairlines, a solid ink navigation rail, and one
+ * accent (deep green) that always means "you have access". No shadows, gradients or dark mode.
  */
 @theme {
-  --color-canvas: #f4f4f1; /* page background, warm off-white */
-  --color-panel: #ffffff; /* panels and bars */
-  --color-ink: #0d0d0c; /* primary text and primary actions */
-  --color-muted: #5a5a56; /* labels and secondary text */
-  --color-hairline: #e2e2dc; /* every border */
-  --color-wash: #eeeeea; /* hover and selected rows */
-  --color-alert: #8a2b1d; /* error text: quiet, not red-alarm */
+  --color-canvas: #f4f4f1; /* page background */
+  --color-panel: #ffffff; /* panels, tables */
+  --color-ink: #0d0d0c; /* text, primary actions, the rail */
+  --color-muted: #5a5a56; /* labels, secondary text */
+  --color-faint: #8c8c86; /* tertiary text on light backgrounds */
+  --color-hairline: #e2e2dc; /* every border on light backgrounds */
+  --color-wash: #eeeeea; /* hover rows */
+
+  --color-rail: #0d0d0c;
+  --color-rail-text: #f4f4f1;
+  --color-rail-muted: #9c9c95;
+  --color-rail-line: #2a2a27;
+  --color-rail-hover: #1b1b19;
+
+  --color-access: #1d6b4f; /* readable / allowed */
+  --color-access-wash: #e5f0ea;
+  --color-closed: #d9d9d2; /* not readable: a quiet block, never an alarm */
+  --color-alert: #8a2b1d; /* errors */
   --color-alert-wash: #f7ece9;
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
@@ -38,7 +50,6 @@
     color: var(--color-panel);
   }
 
-  /* One focus style everywhere: a crisp 1px ink ring, visible on keyboard focus only. */
   :focus-visible {
     outline: 1px solid var(--color-ink);
     outline-offset: 2px;

@@ -23,6 +23,9 @@ from app.core.config import APP_ROLE, OWNER_ROLE
 from app.db.bootstrap import bootstrap, libpq_conninfo
 from app.db.manage import migrate
 
+# Password for the corpus users seeded into test databases (set once, when a user is created).
+SEED_PASSWORD = "seed-password-for-tests"
+
 
 class _RoleEnv(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")

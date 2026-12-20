@@ -10,11 +10,12 @@ from sqlalchemy import Engine, text
 from app.auth.passwords import verify_password
 from app.db.seed import SeedError, seed
 from app.eval.corpus import Manifest, Tenant, load_manifest
+from tests.integration.conftest import SEED_PASSWORD
 
 pytestmark = pytest.mark.integration
 
 ROOT = Path(__file__).resolve().parents[2]
-PASSWORD = "seed-password-for-tests"
+PASSWORD = SEED_PASSWORD
 
 
 @pytest.fixture(scope="module")

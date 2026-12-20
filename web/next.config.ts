@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  // The dark side rail owns the bottom-left corner; keep the dev badge clear of it.
+  devIndicators: { position: "bottom-right" },
   turbopack: {
     rules: {
       "*.css": {

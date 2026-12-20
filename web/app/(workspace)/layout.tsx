@@ -2,24 +2,24 @@ import { Suspense } from "react";
 
 import { requireMe } from "@/lib/api";
 
-import { TopBar, TopBarPlaceholder } from "./top-bar";
+import { SideRail, SideRailPlaceholder } from "./side-rail";
 
+// The rail and every page read the session, so each streams in behind its own boundary
+// (pages wrap their data in <Suspense> with a skeleton from components/ui).
 export default function WorkspaceLayout({ children }: LayoutProps<"/">) {
   return (
-    // Everything here depends on the session, so it streams in behind one boundary; the
-    // placeholder bar keeps the layout from jumping while it loads.
-    <Suspense fallback={<TopBarPlaceholder />}>
-      <Workspace>{children}</Workspace>
-    </Suspense>
+    <div className="lg:grid lg:min-h-dvh lg:grid-cols-[248px_minmax(0,1fr)]">
+      <Suspense fallback={<SideRailPlaceholder />}>
+        <Rail />
+      </Suspense>
+      <main className="min-w-0 px-6 pt-10 pb-20 lg:px-12">
+        <div className="mx-auto max-w-[1120px]">{children}</div>
+      </main>
+    </div>
   );
 }
 
-async function Workspace({ children }: { children: React.ReactNode }) {
+async function Rail() {
   const me = await requireMe();
-  return (
-    <>
-      <TopBar me={me} />
-      <main className="mx-auto w-full max-w-[1120px] px-6 pt-8 pb-16">{children}</main>
-    </>
-  );
+  return <SideRail me={me} />;
 }

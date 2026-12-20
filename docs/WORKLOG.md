@@ -4,6 +4,39 @@ Newest entry first. Only what actually happened. Metrics come from real command 
 
 ---
 
+### 2026-12-20: [UI round after T04] Persona picker, real Library / Access control / Audit pages
+
+- **Status:** Done locally (CI result to be recorded after push)
+- **Built:**
+  - **Why:** after seeing the T04 UI, the user said it "says nothing", looks bland, has no real feature and is the wrong style. They chose a persona-picker first screen and a "bolder light" style (light base, dark side rail, large headings, one accent colour for access).
+  - **Backend:** `python -m app.db.manage catalog` loads the 100 corpus documents and their ACL sets from the manifest, checking each file's SHA-256 (no chunks yet); `setup` now runs it last. `app/access.py` computes a user's allowed ACL sets. New read-only endpoints: `GET /api/documents` (filtered; no admin bypass), `GET /api/admin/documents` (admin), `GET /api/audit?limit=` (auditor, own tenant). The Docker image now includes `data/corpus/`.
+  - **Web:** `/login` explains the product and lists the 14 seeded people per company, each with group chips and a 50-cell access strip; one click signs in through a server action that keeps the demo password server-side. A dark side rail plus four pages: Library, Ask (honest placeholder for T09), Access control (admin), Audit log (auditor).
+- **Tech used:** FastAPI, SQLAlchemy `text()` SQL, Postgres array overlap (`&&`), Next.js 16 server components and a server action, React `Suspense` (required by Cache Components), Tailwind 4. No new dependencies.
+- **Decisions:**
+  - Pulled small parts of T05 (catalog, admin document list), T06 (`access.py`) and T11 (audit list) forward so every page shows real, permission-checked data. Recorded in TASKS. Rejected: placeholder pages or invented numbers.
+  - The admin page shows a "You" column from `GET /api/documents` to demonstrate that admins have no read bypass.
+  - One-click sign-in uses a server action calling the real login endpoint, rather than shipping the password to the browser or adding a demo-only API route.
+  - Each workspace page streams its data inside its own `<Suspense>` with a skeleton (Next.js refused uncached fetches outside a boundary).
+- **Problems:**
+  - Removing the old shared `panel` component broke the old pages until they were rewritten.
+  - The first screenshots showed "Page not found" on every page: the uvicorn process on :8000 had been started before the new routes existed (404 → `notFound()`). Restarting it fixed it.
+  - Next.js dev badge covered the rail's "Switch person" button; moved with `devIndicators.position = "bottom-right"`.
+  - ESLint flagged an unused destructured variable in the rail's role filter; restructured the nav data.
+- **Verification:**
+  - `uv run ruff format --check .` → 67 files already formatted; `uv run ruff check .` → all checks passed; `uv run mypy app tests` → no issues in 57 source files.
+  - `uv run pytest -q` → 188 passed in 90.01 s (27 new in `tests/integration/test_documents_api.py`, including a 14-user document leak matrix, admin and auditor 403s, and cross-tenant audit isolation).
+  - `python -m app.db.manage catalog` on the dev DB → created 100, then unchanged 100 on a second run.
+  - `docker compose up -d --build` → migrate logged `bootstrap_done`, `migrate_done`, `seed_done`, `catalog_done` (unchanged 100); `/health` on :8010 → ok.
+  - `web/`: `npm run lint`, `npm run typecheck`, `npm run build` pass (routes `/`, `/ask`, `/audit`, `/documents`, `/login` partially prerendered).
+  - Manual: headless Edge driven over CDP clicked through the real persona picker for Priya (admin), Tom and Raj (auditors), Aisha and Sam (employees). Library counts matched the manifest (27, 27, 22), Tom got the not-found page on `/documents`, and Raj's audit log showed only Brightwater events.
+- **Metrics:** not measured (no performance numbers taken).
+- **Who did what:** the user rejected the T04 UI and chose the direction (persona picker, bolder light style, real features on every page). Code, docs and verification were AI-generated.
+- **What I learned:** _(not yet provided; to be asked)_
+- **Next:** commit and push, record CI; then fast-track asking questions (T05 ingest of chunks and embeddings → T06–T09) so the Ask page works.
+- **Resume note:** (after CI) Built a persona-based demo entry and permission-aware document, access-control and audit views backed by database-enforced ACL filtering, covered by a 14-user leak-matrix test.
+
+---
+
 ### 2026-12-20: [T04] Login, sessions, roles + Next.js frontend
 
 - **Status:** Done (local checks and GitHub CI green on 2026-12-20)
