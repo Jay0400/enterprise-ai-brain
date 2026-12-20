@@ -189,7 +189,9 @@ Database tests need Postgres. Docker is not run on the dev laptop unless the use
   - Leak matrix extended to the fused output.
 - **Acceptance:** the harness runs end to end on a small set of AI-drafted smoke questions. These are **not** the benchmark and are not reported as results.
 
-### - [ ] T09: Employee asks a question and gets a cited answer, or "not enough evidence"
+### - [x] T09: Employee asks a question and gets a cited answer, or "not enough evidence"
+
+> **Done 2026-12-21.** Inline `[n]` markers decide citations (ARCHITECTURE D17); Gemini default changed to `gemini-3.5-flash-lite`; the Search page has clickable citation chips, a Passage Drawer (title, page, BM25/vector/RRF ranks, highlighted text by char offsets) and an Answer Receipt with measured step timings. See WORKLOG.
 
 - **Story:** As an employee, I ask a question in the chat page and get an answer with clickable citations, or a clear "not enough evidence".
 - **Scope:**
@@ -204,7 +206,9 @@ Database tests need Postgres. Docker is not run on the dev laptop unless the use
   - Log test: question text does not appear in logs.
 - **Metrics:** none (measured in T14).
 
-### - [ ] T10: Admin manages users, groups, and document access
+### - [x] T10: Admin manages users, groups, and document access
+
+> **Done 2026-12-21.** Added `POST /api/admin/acl/preview` (Blast-Radius Simulator, D18), keyset pagination (D19), migration 0005 (`admin.group_change`), the People & Groups page and access management in the Document Vault. See WORKLOG.
 
 - **Story:** As an admin, I create users, assign groups, change who can read a document, and delete documents, and each change takes effect immediately.
 - **Scope:**
@@ -218,9 +222,11 @@ Database tests need Postgres. Docker is not run on the dev laptop unless the use
   - Deleted document's chunks are gone; its audit rows remain.
   - Non-admin → 403.
 
-### - [ ] T11: Auditor views the audit log
+### - [x] T11: Auditor views the audit log
 
-> **Partly pulled forward (UI round after T04, extended 2026-12-20):** `GET /api/audit?limit=` and `GET /api/audit/verify` (auditor and admin, own tenant only) and the Audit Ledger page exist. Filters, cursor pagination and query events are still to do.
+> **Done 2026-12-21.** Filters (event type, user, time range), keyset cursor pagination, query events with question, answer and cited documents, and a one-click "Verify Chain Integrity" button. The audit API has no write method (tested). See WORKLOG.
+>
+> **Added with T09–T11 at the user's request (2026-12-21):** live security probes on the Security page, and a permission-aware MCP server (`app/mcp_server.py`, scoped tokens, ARCHITECTURE D20). T13 still owns the full end-to-end leak and injection suite.
 
 - **Story:** As an auditor, I see who asked what, when, the answer, and the cited documents, for my tenant only.
 - **Scope:** `GET /api/audit` with filters and cursor pagination; audit page in `web/` (`/audit`). Also cursor pagination for `GET /api/admin/documents` (moved here from T05).

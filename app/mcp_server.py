@@ -207,7 +207,7 @@ class McpServer:
             return {"tools": [TOOL]}
         if method == "tools/call":
             return self._call_tool(params)
-        raise _RpcError(METHOD_NOT_FOUND, f"Method not found: {method}")
+        raise _RpcError(METHOD_NOT_FOUND, f"Method not found: {method[:100]}")
 
     def _initialize(self, params: dict[str, Any]) -> dict[str, Any]:
         requested = params.get("protocolVersion")
@@ -229,7 +229,7 @@ class McpServer:
     def _call_tool(self, params: dict[str, Any]) -> dict[str, Any]:
         name = params.get("name")
         if name != TOOL_NAME:
-            raise _RpcError(INVALID_PARAMS, f"Unknown tool: {name}")
+            raise _RpcError(INVALID_PARAMS, f"Unknown tool: {str(name)[:100]}")
         arguments = params.get("arguments", {})
         try:
             args = SearchArgs.model_validate(arguments if arguments is not None else {})

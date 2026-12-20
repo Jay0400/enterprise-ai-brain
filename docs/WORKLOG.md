@@ -4,6 +4,44 @@ Newest entry first. Only what actually happened. Metrics come from real command 
 
 ---
 
+### 2026-12-21: [T09–T11 + Security Proof + MCP] Grounded answers, admin management, audit ledger, live probes, MCP server
+
+- **Status:** Done (local checks pass; full suite green in GitHub CI, see Verification). "What I learned" is still to come from the user.
+- **Built:**
+  - **T09:** `POST /api/query` (`app/answer/`): hybrid RRF retrieval, then at most 6 passages and 9,000 characters sent to the chat provider with a strict JSON schema. Inline `[n]` markers are validated and renumbered. Abstention is mandatory (no access, no candidates, model abstained, no valid citations, invalid output after one retry). Every query writes one audit row, including errors (503). The Search page has clickable `[n]` chips, a Passage Drawer (title, page, BM25/vector/RRF ranks, question words highlighted by source char offsets) and an Answer Receipt with measured step timings.
+  - **T10:** admin APIs for users, groups, document access and delete, with keyset pagination (`app/api/admin.py`, `app/admin/`). Every change is audited; migration 0005 adds `admin.group_change`. `POST /api/admin/acl/preview` is a Blast-Radius Simulator (pure `app/admin/blast_radius.py`), wired into a "Manage" drawer in the Document Vault and into the new People & Groups page; "Apply" is enabled only after a simulation.
+  - **T11:** `GET /api/audit` gains event-type, user and time filters, a keyset cursor and query details (question, answer, cited documents); the API has no write method. `GET /api/audit/verify` returns `{verified, rows, head_hash, ...}`. The Audit Ledger has filter tabs, Newest/Older pages and a "Verify Chain Integrity" button.
+  - **Security Proof and MCP:** the Security page runs 3 live probes (authorized policy, cross-tenant, prompt injection) against `POST /api/query` as the signed-in user, checks every citation against the user's readable documents and shows the audit row id. `app/mcp_server.py` is a stdio JSON-RPC MCP server with one read-only tool, `search_enterprise_brain`. It authenticates an `mcp`-scoped token (new `sessions.scope` column, 0005) on every call, searches through `retriever`/`access.py`, and writes a `searched` audit row. `GET/POST/DELETE /api/auth/mcp-token` issue and revoke tokens; the sidebar badge shows the real token status and the run command.
+- **Tech used:** FastAPI, Pydantic v2 (strict models, discriminated union for previews), SQLAlchemy `text()` SQL, JSON-schema structured output (Gemini), hypothesis, JSON-RPC 2.0 over stdio (hand-written; MCP protocol 2025-06-18 / 2025-03-26 / 2024-11-05), Next.js client components.
+- **Decisions:**
+  - **Inline `[n]` markers decide citations** (ARCHITECTURE D17); the model's separate `citations` array is ignored. The array and the answer text disagreed in practice.
+  - **Gemini default `gemini-3.5-flash-lite`** instead of `gemini-3.8-flash`, which took 45 s and 63 s per answer in manual calls and returned intermittent 503s. The lite models first omitted inline markers, so answers became abstentions; schema descriptions and a one-line example in the prompt fixed it.
+  - **Blast radius as a pure function** over a loaded tenant snapshot (D18), shared by the preview and the audit summary. Rejected: diffing the database inside a rolled-back transaction.
+  - **Keyset cursors** (D19) for admin lists and the audit log. Rejected: OFFSET, which shifts while the audit log grows.
+  - **MCP:** hand-written stdio loop and `mcp`-scoped session tokens (D20). Rejected: the official `mcp` SDK (a new dependency tree for four methods) and reusing web cookies. One active MCP token per user; a new one replaces the old. Invalid tool arguments return a tool error (`isError`) so the calling model can correct itself; an unknown tool is a protocol error (-32602).
+  - When the embedding provider fails, the MCP tool falls back to BM25 and says so; `POST /api/query` returns 503 instead, because an answer should not silently use weaker retrieval.
+- **Problems:**
+  - CI run 50660835617: 1 failure. The canary check scanned the whole prompt, which includes the question, and the probe question was the canary itself. It now scans only the passages block.
+  - Pydantic's lax mode turned `["1"]` into an int in the model output; strict mode fixed it. `[3][3]` was not collapsed; fixed with a repeated-marker rule. A hypothesis test had an `assert` precedence bug.
+  - An accidental `npx prettier` run reformatted `web/lib/types.ts`; reverted by hand (the project has no prettier config).
+  - CI run 50663741675: 2 of 473 failed, both my new tests. They inserted sessions that broke existing checks (`expires_at > created_at`, `csrf_token` of at least 32 characters). A test also restored logging by calling `configure_logging()` inside a captured test, which produced "I/O operation on closed file" log errors; it now restores the previous handlers.
+  - Not run: the web app and the live probes against a running API (Docker stays off on this laptop), and the MCP server with a real MCP client. The stdio process is tested by a subprocess integration test in CI.
+- **Verification:**
+  - Local: `uv run ruff format --check .` → 121 files already formatted; `uv run ruff check .` → All checks passed; `uv run mypy app tests` → no issues in 111 source files; `uv run pytest -m "not integration and not ollama and not live" -q` → 222 passed (the database tests need Postgres, which runs only in CI here).
+  - Web: `npm run lint` (0 warnings), `npx tsc --noEmit`, `npm run build` → passed (routes `/`, `/audit`, `/login`, `/people`, `/security`, `/vault`); no Google Fonts references.
+  - GitHub Actions run 50664172491 on `wip/t09-query`: `uv run pytest -m "not ollama and not live"` → 473 passed, 5 deselected in 73.01 s, including 13 MCP integration tests (subprocess stdio run, token scope, revocation, expiry, deactivation, group change, leak probes) and 30 MCP protocol unit tests.
+  - Live Gemini: `GEMINI_CHAT_MODEL=gemini-3.5-flash-lite uv run pytest -m live tests/integration/test_live_answer.py` → 3 passed (3.73 s, 2.56 s, 2.11 s).
+- **Metrics:**
+  - Leak matrix (CI run 50664172491): 14 users × 133 probes = 1,862 searches per mode; BM25 42,301, vector 93,100 and hybrid 18,620 returned chunks checked; **0 leaks**. Hybrid total step p50 3.63 ms, p95 4.07 ms (CI runner, hashing embedder; runner-to-runner variation against the 1.76/2.12 ms of run 50643301023).
+  - Answer latency with Gemini `gemini-3.5-flash-lite`: 2.11–3.73 s per live test (3 runs, including retrieval and test overhead); `gemini-3.8-flash`: 45 s and 63 s (2 manual calls). Not a benchmark (T14).
+  - Tokens per query, abstention accuracy and end-to-end p50/p95: not measured (T14).
+- **Who did what:** the user set the scope and order (T09 → T10 → T11 → Security Proof and MCP), the required endpoints, UI pieces and checks, and kept raw-body uploads and the company-wide restricted count. Code, tests, docs and verification were AI-generated.
+- **What I learned:** (waiting for the user's own words)
+- **Next:** the user's "What I learned"; then T12 (blocked until the 50 questions arrive) or T13 (the end-to-end leak and prompt-injection suite).
+- **Resume note:** Built a grounded, citation-enforced RAG answer API with mandatory abstention, a blast-radius simulator for access changes, a cursor-paginated, hash-chain-verified audit ledger, and a permission-aware MCP server with scoped tokens; a 14-user leak matrix over 5,586 searches found 0 leaks.
+
+---
+
 ### 2026-12-20: [T05–T08] Ingestion and uploads, access-filtered BM25 / vector / hybrid retrieval, eval harness
 
 - **Status:** Done (local checks without Postgres pass; full suite green in GitHub CI, see Verification)
