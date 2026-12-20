@@ -30,6 +30,7 @@ Newest entry first. Only what actually happened. Metrics come from real command 
   - Local: `uv run ruff format --check .` → 121 files already formatted; `uv run ruff check .` → All checks passed; `uv run mypy app tests` → no issues in 111 source files; `uv run pytest -m "not integration and not ollama and not live" -q` → 222 passed (the database tests need Postgres, which runs only in CI here).
   - Web: `npm run lint` (0 warnings), `npx tsc --noEmit`, `npm run build` → passed (routes `/`, `/audit`, `/login`, `/people`, `/security`, `/vault`); no Google Fonts references.
   - GitHub Actions run 50664172491 on `wip/t09-query`: `uv run pytest -m "not ollama and not live"` → 473 passed, 5 deselected in 73.01 s, including 13 MCP integration tests (subprocess stdio run, token scope, revocation, expiry, deactivation, group change, leak probes) and 30 MCP protocol unit tests.
+  - GitHub Actions run 50664514876 on the final code commit (7f1ed8a): all 3 jobs succeeded (backend, web, Docker image); 473 passed, 5 deselected in 78.15 s; leak matrix 0 leaks in all three modes.
   - Live Gemini: `GEMINI_CHAT_MODEL=gemini-3.5-flash-lite uv run pytest -m live tests/integration/test_live_answer.py` → 3 passed (3.73 s, 2.56 s, 2.11 s).
 - **Metrics:**
   - Leak matrix (CI run 50664172491): 14 users × 133 probes = 1,862 searches per mode; BM25 42,301, vector 93,100 and hybrid 18,620 returned chunks checked; **0 leaks**. Hybrid total step p50 3.63 ms, p95 4.07 ms (CI runner, hashing embedder; runner-to-runner variation against the 1.76/2.12 ms of run 50643301023).
