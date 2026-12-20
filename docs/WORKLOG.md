@@ -35,7 +35,7 @@ Newest entry first. Only what actually happened. Metrics come from real command 
   - Not verified: Groq and Gemini against their real APIs (no key on this machine).
 - **Metrics:** not measured.
 - **Who did what:** the user specified the provider switch, the hash chain, the frontend direction (Glean × Onyx, Geist, palette, sidebar items) and that Ollama and Docker must not run on the laptop. Code, docs and verification were AI-generated.
-- **What I learned:** _(not yet provided; to be asked)_
+- **What I learned:** (the user's words, given for T04, the UI round and the T04 follow-up together) Keeping FastAPI as a pure JSON API behind Next.js rewrites avoids CORS hacks for HttpOnly sessions + CSRF, and hash-chaining audit_log makes tampering verifiable.
 - **Next:** add a `GROQ_API_KEY` and `GEMINI_API_KEY` to `.env` to try the cloud path for real; then T05 (chunking and embeddings) → T06–T09 so Search answers questions.
 - **Resume note:** Added pluggable LLM providers (Groq, Gemini, Ollama) behind one interface and a trigger-maintained per-tenant SHA-256 hash chain on the audit log, verified by concurrency and tamper tests in CI.
 
@@ -69,7 +69,7 @@ Newest entry first. Only what actually happened. Metrics come from real command 
   - Manual: headless Edge driven over CDP clicked through the real persona picker for Priya (admin), Tom and Raj (auditors), Aisha and Sam (employees). Library counts matched the manifest (27, 27, 22), Tom got the not-found page on `/documents`, and Raj's audit log showed only Brightwater events.
 - **Metrics:** not measured (no performance numbers taken).
 - **Who did what:** the user rejected the T04 UI and chose the direction (persona picker, bolder light style, real features on every page). Code, docs and verification were AI-generated.
-- **What I learned:** _(not yet provided; to be asked)_
+- **What I learned:** (the user's words, given for T04, the UI round and the T04 follow-up together) Keeping FastAPI as a pure JSON API behind Next.js rewrites avoids CORS hacks for HttpOnly sessions + CSRF, and hash-chaining audit_log makes tampering verifiable.
 - **Next:** fast-track asking questions (T05 ingest of chunks and embeddings → T06–T09) so the Ask page works.
 - **Resume note:** Built a persona-based demo entry and permission-aware document, access-control and audit views backed by database-enforced ACL filtering, covered by a 14-user leak-matrix test.
 
@@ -127,7 +127,7 @@ Newest entry first. Only what actually happened. Metrics come from real command 
 - **Who did what:**
   - User: chose Next.js (App Router, TypeScript, Tailwind) with an `/api` proxy, the visual design system, the demo-accounts drawer, and the auth requirements.
   - AI (Claude): implemented the backend auth, migration 0002, tests, and the `web/` app; updated the docs; ran all checks.
-- **What I learned:** _(not yet provided; to be asked)_
+- **What I learned:** (the user's words, given for T04, the UI round and the T04 follow-up together) Keeping FastAPI as a pure JSON API behind Next.js rewrites avoids CORS hacks for HttpOnly sessions + CSRF, and hash-chaining audit_log makes tampering verifiable.
 - **Next:** T05: admin uploads a document with access settings (needs `python-multipart` for uploads; not yet approved).
 - **Resume note:** Built server-side session auth (hashed tokens, CSRF on every state-changing request, per-request principal from the database, role guards) with audited logins, and a Next.js frontend proxying a FastAPI JSON API, verified by 36 integration tests.
 
@@ -170,7 +170,7 @@ Newest entry first. Only what actually happened. Metrics come from real command 
 - **Who did what:**
   - User: said "yes" to start T03.
   - AI (Claude): designed the roles, schema, and integrity rules; wrote the migration, bootstrap, seed, CLI, compose/CI changes, and all tests; ran the checks.
-- **What I learned:** _(not yet provided; to be asked)_
+- **What I learned:** (the user's words) Separating brain_owner and brain_app roles plus a DB-level trigger on audit_log enforces append-only immutability even if app code is compromised.
 - **Next:** T04: login, sessions, roles.
 - **Resume note:** Built a PostgreSQL schema with database-enforced tenant isolation (composite foreign keys), least-privilege app role, and a trigger-enforced append-only audit log, verified by integration tests run against throwaway databases.
 

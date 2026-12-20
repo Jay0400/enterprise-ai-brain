@@ -22,6 +22,7 @@ dev = [
     "ruff>=0.6",
     "mypy>=1.11",
     "pytest>=8.3",
+    "hypothesis>=6.177.1",
 ]
 
 [tool.uv]
@@ -53,4 +54,5 @@ addopts = "-ra --strict-markers"
 markers = [
     "integration: needs a real Postgres (TEST_DATABASE_URL); start it with `docker compose up -d db`",
     "ollama: needs a running local Ollama with the configured models (deselected in CI)",
+    "live: calls a real cloud model provider with the key in .env (deselected in CI)",
 ]

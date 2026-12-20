@@ -11,6 +11,7 @@ from __future__ import annotations
 import secrets
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import psycopg
 import pytest
@@ -21,10 +22,16 @@ from sqlalchemy.engine import make_url
 
 from app.core.config import APP_ROLE, OWNER_ROLE
 from app.db.bootstrap import bootstrap, libpq_conninfo
+from app.db.catalog import load_catalog
 from app.db.manage import migrate
+from app.db.seed import seed
+from app.eval.corpus import Manifest, load_manifest
+from app.ingest.pipeline import CorpusIngestResult, ingest_corpus
+from app.llm.fake import HashingEmbeddings
 
 # Password for the corpus users seeded into test databases (set once, when a user is created).
 SEED_PASSWORD = "seed-password-for-tests"
+CORPUS = Path(__file__).resolve().parents[2] / "data" / "corpus"
 
 
 class _RoleEnv(BaseSettings):
@@ -118,3 +125,24 @@ def app_engine(migrated_database: TestDatabase) -> Iterator[Engine]:
     engine = _engine(migrated_database.app_url)
     yield engine
     engine.dispose()
+
+
+@dataclass(frozen=True)
+class IngestedCorpus:
+    manifest: Manifest
+    first_run: CorpusIngestResult
+
+
+def _never_sleep(_seconds: float) -> None:
+    raise AssertionError("the fake embedder never rate-limits")
+
+
+@pytest.fixture(scope="session")
+def ingested_corpus(owner_engine: Engine, app_engine: Engine) -> IngestedCorpus:
+    """The frozen corpus seeded, catalogued and ingested (as the app role) with the offline
+    hashing embedder, so CI needs no API key. Shared by the ingest, retrieval and eval tests."""
+    manifest = load_manifest(CORPUS)
+    seed(owner_engine, manifest, SEED_PASSWORD)
+    load_catalog(owner_engine, manifest, CORPUS)
+    first = ingest_corpus(app_engine, HashingEmbeddings(), manifest, CORPUS, sleep=_never_sleep)
+    return IngestedCorpus(manifest=manifest, first_run=first)

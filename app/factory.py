@@ -12,17 +12,26 @@ from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging, get_logger
 from app.core.middleware import RequestContextMiddleware
 from app.llm.ollama import OllamaClient
+from app.llm.provider import EmbeddingProvider
 from app.llm.registry import build_providers
 
 logger = get_logger("app")
 
 
-def create_app(settings: Settings | None = None, ollama: OllamaClient | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    ollama: OllamaClient | None = None,
+    embeddings: EmbeddingProvider | None = None,
+) -> FastAPI:
+    """`ollama` and `embeddings` let tests inject fakes; production builds both from settings."""
     settings = settings or load_settings()
     configure_logging(settings.log_level)
     engine = create_db_engine(settings)
     # Fails fast at startup if the configured provider is missing its API key (Settings).
     providers = build_providers(settings, ollama)
+    if embeddings is not None:
+        providers.embeddings.close()
+        providers.embeddings = embeddings
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -32,6 +41,7 @@ def create_app(settings: Settings | None = None, ollama: OllamaClient | None = N
             llm_provider=providers.chat.name,
             llm_model=providers.chat.model,
             embedding_provider=providers.embeddings.name,
+            embedding_model=providers.embeddings.model,
         )
         yield
         providers.close()

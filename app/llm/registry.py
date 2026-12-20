@@ -48,10 +48,18 @@ def build_providers(settings: Settings, ollama: OllamaClient | None = None) -> P
                 _need(client), settings.ollama_chat_model, num_ctx=settings.ollama_num_ctx
             )
 
-    embeddings: EmbeddingProvider
-    if settings.embedding_provider == "gemini":
-        embeddings = GeminiEmbeddings.from_settings(settings)
-    else:
-        embeddings = OllamaEmbeddings(_need(client), settings.ollama_embed_model)
+    return Providers(chat=chat, embeddings=_embeddings(settings, client), ollama=client)
 
-    return Providers(chat=chat, embeddings=embeddings, ollama=client)
+
+def _embeddings(settings: Settings, client: OllamaClient | None) -> EmbeddingProvider:
+    if settings.embedding_provider == "gemini":
+        return GeminiEmbeddings.from_settings(settings)
+    return OllamaEmbeddings(_need(client), settings.ollama_embed_model)
+
+
+def build_embeddings(settings: Settings) -> tuple[EmbeddingProvider, OllamaClient | None]:
+    """Only the embedding provider (for the bulk ingest CLI). Close both when done."""
+    client = (
+        OllamaClient.from_settings(settings) if settings.embedding_provider == "ollama" else None
+    )
+    return _embeddings(settings, client), client

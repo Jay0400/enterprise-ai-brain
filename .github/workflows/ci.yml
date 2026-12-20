@@ -41,8 +41,9 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run ruff check .
       - run: uv run mypy app tests
-      # CI has no Ollama: live-model tests are deselected here and run locally.
-      - run: uv run pytest -m "not ollama"
+      # CI has no Ollama and no API keys: live-model tests are deselected here and run locally.
+      # -rP prints the output of passing tests that print metrics (ingest time, leak counts).
+      - run: uv run pytest -m "not ollama and not live" -rP
 
   web:
     name: Web (lint, typecheck, build)

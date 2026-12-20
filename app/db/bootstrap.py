@@ -68,6 +68,10 @@ def bootstrap(admin_url: str, owner_url: str, app_url: str, *, connect_timeout_s
             sql.SQL("REVOKE CREATE ON SCHEMA public FROM PUBLIC"),
             sql.SQL("CREATE SCHEMA IF NOT EXISTS {} AUTHORIZATION {}").format(schema, owner_role),
             sql.SQL("GRANT USAGE ON SCHEMA {} TO {}").format(schema, app_role),
+            # pg_search's `pdb` schema: tokenizer types for the BM25 index (owner) and
+            # pdb.score() at query time (app). Stated explicitly rather than relying on the
+            # extension's default privileges.
+            sql.SQL("GRANT USAGE ON SCHEMA pdb TO {}, {}").format(owner_role, app_role),
             sql.SQL("ALTER ROLE {} IN DATABASE {} SET search_path = {}, public").format(
                 owner_role, db, schema
             ),

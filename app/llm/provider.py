@@ -33,10 +33,12 @@ class LLMUnavailableError(AppError):
     status_code = 503
     code = "service_unavailable"
 
-    def __init__(self, provider: str, reason: str) -> None:
+    def __init__(self, provider: str, reason: str, *, status: int | None = None) -> None:
         super().__init__("The language model service is unavailable.")
         self.provider = provider
         self.reason = reason
+        # The provider's HTTP status, when it answered with one (429 = rate limited).
+        self.status = status
 
 
 @dataclass(frozen=True)
@@ -99,3 +101,9 @@ def check_vectors(provider: str, vectors: Any, expected: int) -> list[list[float
         except ValueError as exc:
             raise LLMUnavailableError(provider, "zero vector returned") from exc
     return result
+
+
+def embedding_model_id(provider: EmbeddingProvider) -> str:
+    """The value stored in chunks.embedding_model, e.g. "gemini/gemini-embedding-001".
+    Vector search only compares vectors with the same id."""
+    return f"{provider.name}/{provider.model}"

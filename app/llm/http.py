@@ -63,7 +63,11 @@ class JsonClient:
             logger.warning(
                 "llm_error_status", provider=self.provider, path=path, status=response.status_code
             )
-            raise LLMUnavailableError(self.provider, f"{path} returned {response.status_code}")
+            raise LLMUnavailableError(
+                self.provider,
+                f"{path} returned {response.status_code}",
+                status=response.status_code,
+            )
         try:
             body = response.json()
         except ValueError as exc:

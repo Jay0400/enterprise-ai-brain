@@ -43,6 +43,11 @@ class OllamaChat:
         )
 
 
+# Document batches stay small: on a CPU each chunk takes about a second (T01), and one call
+# must finish within OLLAMA_EMBED_TIMEOUT_S.
+OLLAMA_EMBED_BATCH = 8
+
+
 class OllamaEmbeddings:
     name = "ollama"
 
@@ -54,10 +59,12 @@ class OllamaEmbeddings:
         """The shared OllamaClient is closed by the registry, not by each adapter."""
 
     def embed(self, texts: Sequence[str], kind: EmbedKind) -> list[list[float]]:
-        if not texts:
-            return []
-        try:
-            result = self._client.embed(self.model, texts, kind)
-        except OllamaError as exc:
-            raise LLMUnavailableError(self.name, exc.reason) from exc
-        return check_vectors(self.name, result.vectors, len(texts))
+        vectors: list[list[float]] = []
+        for start in range(0, len(texts), OLLAMA_EMBED_BATCH):
+            batch = texts[start : start + OLLAMA_EMBED_BATCH]
+            try:
+                result = self._client.embed(self.model, batch, kind)
+            except OllamaError as exc:
+                raise LLMUnavailableError(self.name, exc.reason) from exc
+            vectors.extend(check_vectors(self.name, result.vectors, len(batch)))
+        return vectors

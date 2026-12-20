@@ -16,7 +16,7 @@ from tests.integration.conftest import TestDatabase
 pytestmark = pytest.mark.integration
 
 ZERO_VECTOR = "[" + ",".join(["0"] * 768) + "]"
-HEAD = "0003"
+HEAD = "0004"
 APP_TABLES = {
     "tenants",
     "users",
@@ -101,8 +101,9 @@ def _chunk(conn: Connection, doc_id: str, tenant_id: int, acl_id: int, ordinal: 
     return int(
         _insert(
             conn,
-            "INSERT INTO chunks (document_id, tenant_id, acl_set_id, ordinal, content, embedding) "
-            "VALUES (:d, :t, :a, :o, 'text', CAST(:v AS vector)) RETURNING id",
+            "INSERT INTO chunks (document_id, tenant_id, acl_set_id, ordinal, content, embedding, "
+            "char_start, char_end, embedding_model) "
+            "VALUES (:d, :t, :a, :o, 'text', CAST(:v AS vector), 0, 4, 'test/zero') RETURNING id",
             d=doc_id,
             t=tenant_id,
             a=acl_id,
@@ -195,6 +196,59 @@ def test_auth_events_survive_a_downgrade_of_0002(empty_database: TestDatabase) -
         assert current_revision(owner) == HEAD
     finally:
         engine.dispose()
+
+
+def test_downgrade_of_0004_keeps_ingest_audit_rows(empty_database: TestDatabase) -> None:
+    """0004's downgrade must work with chunks and ingest audit rows present."""
+    owner = empty_database.owner_url
+    migrate(owner)
+    engine = create_engine(owner)
+    try:
+        with engine.begin() as conn:
+            tenant_id = _tenant(conn)
+            acl = _acl(conn, tenant_id)
+            doc_id = _document(conn, tenant_id, acl, content=_unique("doc"))
+            _chunk(conn, doc_id, tenant_id, acl)
+            conn.execute(
+                text(
+                    "INSERT INTO audit_log (tenant_id, event_type) VALUES (:t, 'ingest.document')"
+                ),
+                {"t": tenant_id},
+            )
+        downgrade(owner, "0003")
+        assert current_revision(owner) == "0003"
+        with engine.connect() as conn:
+            kept = conn.execute(
+                text("SELECT count(*) FROM audit_log WHERE event_type = 'ingest.document'")
+            ).scalar_one()
+        assert kept == 1
+        migrate(owner)
+        assert current_revision(owner) == HEAD
+    finally:
+        engine.dispose()
+
+
+def test_chunk_spans_and_model_are_checked(owner_engine: Engine) -> None:
+    with owner_engine.begin() as conn:
+        tenant_id = _tenant(conn)
+        acl = _acl(conn, tenant_id)
+        doc_id = _document(conn, tenant_id, acl, content=_unique("doc"))
+    for start, end, model in [(5, 5, "m"), (-1, 3, "m"), (0, 3, "")]:
+        exc = _fails(
+            owner_engine,
+            "INSERT INTO chunks (document_id, tenant_id, acl_set_id, ordinal, content, "
+            "embedding, char_start, char_end, embedding_model) "
+            "VALUES (:d, :t, :a, 0, 'text', CAST(:v AS vector), :s, :e, :m)",
+            IntegrityError,
+            d=doc_id,
+            t=tenant_id,
+            a=acl,
+            v=ZERO_VECTOR,
+            s=start,
+            e=end,
+            m=model,
+        )
+        assert _sqlstate(exc) == "23514"
 
 
 def test_unknown_audit_event_types_are_rejected(owner_engine: Engine) -> None:
@@ -444,8 +498,9 @@ def test_chunks_follow_their_documents_access(owner_engine: Engine, app_engine: 
     # A chunk can never carry different access from its document.
     exc = _fails(
         owner_engine,
-        "INSERT INTO chunks (document_id, tenant_id, acl_set_id, ordinal, content, embedding) "
-        "VALUES (:d, :t, :a, 5, 'text', CAST(:v AS vector))",
+        "INSERT INTO chunks (document_id, tenant_id, acl_set_id, ordinal, content, embedding, "
+        "char_start, char_end, embedding_model) "
+        "VALUES (:d, :t, :a, 5, 'text', CAST(:v AS vector), 0, 4, 'test/zero')",
         IntegrityError,
         d=doc_id,
         t=tenant_id,

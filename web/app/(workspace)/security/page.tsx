@@ -8,7 +8,7 @@ import type { DocumentItem } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Security & Canary Proof" };
 
-// The exact predicate in app/access.py. Shown verbatim so the page explains the real rule.
+// The exact predicate in app/retrieval/access.py. Shown verbatim so the page explains the real rule.
 const FILTER_SQL = `SELECT id FROM acl_sets
 WHERE tenant_id = :tenant_id              -- from your session, never from the request
   AND (visibility = 'tenant'              -- shared with everyone in the company
