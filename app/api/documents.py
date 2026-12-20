@@ -6,7 +6,6 @@
 - `POST /api/admin/documents`: upload one file (admin, CSRF-checked by `get_current_user`).
   The file is the raw request body; its name and access settings are query parameters. This
   avoids a multipart parser dependency, and lets the 5 MB cap apply while the body streams in.
-- `GET /api/admin/groups`: the tenant's groups, for the upload form.
 """
 
 from __future__ import annotations
@@ -20,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import Connection, text
 from starlette.concurrency import run_in_threadpool
 
+from app.api.pagination import InvalidCursorError, decode_cursor, encode_cursor
 from app.auth.deps import CurrentUser, get_engine, require_role
 from app.auth.principal import Principal
 from app.ingest.parsing import MAX_BYTES, UnsupportedFileError, UploadTooLargeError
@@ -61,6 +61,7 @@ class AdminDocumentOut(DocumentOut):
 
 class AdminDocumentList(BaseModel):
     documents: list[AdminDocumentOut]
+    next_cursor: str | None  # pass as ?cursor= for the next page; null on the last page
 
 
 AdminUser = Annotated[Principal, Depends(require_role("admin"))]
@@ -81,16 +82,30 @@ _DOCUMENTS = """
     JOIN acl_sets a ON a.id = d.acl_set_id AND a.tenant_id = d.tenant_id
     WHERE d.tenant_id = :tenant_id {extra}
     ORDER BY d.title, d.id
+    {limit}
 """
 
 
-def _list(conn: Connection, principal: Principal, *, only_readable: bool) -> DocumentList:
+def _list(
+    conn: Connection,
+    principal: Principal,
+    *,
+    only_readable: bool,
+    after: tuple[str, str] | None = None,
+    limit: int | None = None,
+) -> DocumentList:
     params: dict[str, object] = {"tenant_id": principal.tenant_id}
     extra = ""
     if only_readable:
         params["allowed"] = allowed_acl_set_ids(conn, principal)
         extra = "AND d.acl_set_id = ANY(CAST(:allowed AS bigint[]))"
-    rows = conn.execute(text(_DOCUMENTS.format(extra=extra)), params)
+    if after is not None:  # keyset: the page starts after the cursor's (title, id)
+        params["after_title"], params["after_id"] = after
+        extra += " AND (d.title, d.id) > (CAST(:after_title AS text), CAST(:after_id AS uuid))"
+    if limit is not None:
+        params["limit"] = limit
+    sql = _DOCUMENTS.format(extra=extra, limit="LIMIT :limit" if limit is not None else "")
+    rows = conn.execute(text(sql), params)
     return DocumentList(
         documents=[
             DocumentOut(
@@ -118,11 +133,23 @@ def readable_documents(
 
 @router.get("/admin/documents", response_model=AdminDocumentList)
 def all_tenant_documents(
-    principal: AdminUser, request: Request, response: Response
+    principal: AdminUser,
+    request: Request,
+    response: Response,
+    limit: Annotated[int, Query(ge=1, le=200)] = 100,
+    cursor: Annotated[str | None, Query(max_length=512)] = None,
 ) -> AdminDocumentList:
+    """Every document in the admin's tenant, by title, a page at a time (keyset cursor)."""
     response.headers["Cache-Control"] = "no-store"
+    after: tuple[str, str] | None = None
+    if cursor is not None:
+        title, raw_id = decode_cursor(cursor, str, str)
+        try:
+            after = (title, str(UUID(raw_id)))
+        except ValueError as exc:
+            raise InvalidCursorError from exc
     with get_engine(request).connect() as conn:
-        listing = _list(conn, principal, only_readable=False)
+        listing = _list(conn, principal, only_readable=False, after=after, limit=limit + 1)
         counts = tenant_chunk_counts(conn, principal.tenant_id)
         ingested: dict[UUID, datetime | None] = {
             r.id: r.ingested_at
@@ -131,35 +158,17 @@ def all_tenant_documents(
                 {"t": principal.tenant_id},
             )
         }
+    page = listing.documents[:limit]
+    more = len(listing.documents) > limit
     return AdminDocumentList(
         documents=[
             AdminDocumentOut(
                 **d.model_dump(), chunk_count=counts.get(d.id, 0), ingested_at=ingested.get(d.id)
             )
-            for d in listing.documents
-        ]
+            for d in page
+        ],
+        next_cursor=encode_cursor(page[-1].title, str(page[-1].id)) if more else None,
     )
-
-
-class GroupOut(BaseModel):
-    slug: str
-    name: str
-    kind: Literal["department", "project"]
-
-
-class GroupList(BaseModel):
-    groups: list[GroupOut]
-
-
-@router.get("/admin/groups", response_model=GroupList)
-def tenant_groups(principal: AdminUser, request: Request, response: Response) -> GroupList:
-    response.headers["Cache-Control"] = "no-store"
-    with get_engine(request).connect() as conn:
-        rows = conn.execute(
-            text("SELECT slug, name, kind FROM groups WHERE tenant_id = :t ORDER BY kind, name"),
-            {"t": principal.tenant_id},
-        )
-        return GroupList(groups=[GroupOut(slug=r.slug, name=r.name, kind=r.kind) for r in rows])
 
 
 class UploadParams(BaseModel):

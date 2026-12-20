@@ -10,6 +10,12 @@ from sqlalchemy import Connection, text
 
 AuthEvent = Literal["auth.login_success", "auth.login_failed", "auth.logout"]
 DocumentEvent = Literal["admin.document_upload", "ingest.document"]
+AdminEvent = Literal[
+    "admin.document_access_change",
+    "admin.document_delete",
+    "admin.user_change",
+    "admin.group_change",
+]
 
 _INSERT = text(
     """
@@ -74,6 +80,27 @@ def record_document_event(
     """Append an upload (by an admin) or a bulk-ingest event (no user). Details hold IDs,
     titles and counts only, never document text."""
     _insert(
+        conn,
+        event_type=event_type,
+        tenant_id=tenant_id,
+        user_id=user_id,
+        request_id=request_id,
+        details=details,
+    )
+
+
+def record_admin_event(
+    conn: Connection,
+    *,
+    event_type: AdminEvent,
+    tenant_id: int,
+    user_id: int,
+    request_id: str | None,
+    details: dict[str, Any],
+) -> int:
+    """Append one admin change, in the same transaction as the change itself, and return the
+    row id. Details hold IDs, titles, slugs and counts, never passwords or document text."""
+    return _insert(
         conn,
         event_type=event_type,
         tenant_id=tenant_id,

@@ -16,7 +16,7 @@ from tests.integration.conftest import TestDatabase
 pytestmark = pytest.mark.integration
 
 ZERO_VECTOR = "[" + ",".join(["0"] * 768) + "]"
-HEAD = "0004"
+HEAD = "0005"
 APP_TABLES = {
     "tenants",
     "users",
@@ -222,6 +222,29 @@ def test_downgrade_of_0004_keeps_ingest_audit_rows(empty_database: TestDatabase)
                 text("SELECT count(*) FROM audit_log WHERE event_type = 'ingest.document'")
             ).scalar_one()
         assert kept == 1
+        migrate(owner)
+        assert current_revision(owner) == HEAD
+    finally:
+        engine.dispose()
+
+
+def test_downgrade_of_0005_keeps_group_change_audit_rows(empty_database: TestDatabase) -> None:
+    owner = empty_database.owner_url
+    migrate(owner)
+    engine = create_engine(owner)
+    insert = "INSERT INTO audit_log (tenant_id, event_type) VALUES (:t, 'admin.group_change')"
+    try:
+        with engine.begin() as conn:
+            tenant_id = _tenant(conn)
+            conn.execute(text(insert), {"t": tenant_id})
+        downgrade(owner, "0004")
+        with engine.connect() as conn:
+            kept = conn.execute(
+                text("SELECT count(*) FROM audit_log WHERE event_type = 'admin.group_change'")
+            ).scalar_one()
+        assert kept == 1
+        exc = _fails(engine, insert, IntegrityError, t=tenant_id)
+        assert "audit_log_event_type_check" in str(exc)
         migrate(owner)
         assert current_revision(owner) == HEAD
     finally:
