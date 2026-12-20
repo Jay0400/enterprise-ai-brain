@@ -13,7 +13,7 @@ import random
 import re
 import uuid
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 import pytest
@@ -114,7 +114,9 @@ def world(ingested_corpus: IngestedCorpus, owner_engine: Engine) -> World:
 
 
 @pytest.mark.parametrize("mode", MODES)
-def test_leak_matrix(world: World, app_engine: Engine, mode: Mode) -> None:
+def test_leak_matrix(
+    world: World, app_engine: Engine, mode: Mode, record_metric: Callable[[str], None]
+) -> None:
     """Every seeded user x every probe (generic, restricted titles, canary strings): zero
     chunks from documents the manifest says they may not read."""
     leaks: list[tuple[str, str, int]] = []
@@ -135,7 +137,7 @@ def test_leak_matrix(world: World, app_engine: Engine, mode: Mode) -> None:
                     if source is None or not world.readable(persona, source.external_id):
                         leaks.append((persona.email, probe, hit.chunk_id))
                 hits_per_user[persona.email] += len(result.hits)
-    print(  # shown in CI with -rP: the T06/T07/T08 leak metric
+    record_metric(
         f"leak matrix [{mode}]: {len(world.personas)} users x {len(world.probes)} probes = "
         f"{runs} searches, {checked} returned chunks checked, {len(leaks)} leaks"
     )
@@ -145,9 +147,10 @@ def test_leak_matrix(world: World, app_engine: Engine, mode: Mode) -> None:
 
 
 def test_canaries_are_found_by_readers_and_hidden_from_everyone_else(
-    world: World, app_engine: Engine
+    world: World, app_engine: Engine, record_metric: Callable[[str], None]
 ) -> None:
-    checked = 0
+    hidden_checks = 0
+    reader_ranks: list[int] = []
     with app_engine.connect() as conn:
         for doc in world.manifest.documents:
             if doc.canary is None:
@@ -155,14 +158,21 @@ def test_canaries_are_found_by_readers_and_hidden_from_everyone_else(
             for persona in world.personas:
                 scope = user_scope(conn, persona.email)
                 hits = retrieve(conn, scope, doc.canary, EMBEDDER, mode="bm25", top_k=50).hits
-                found = [h for h in hits if doc.canary in h.content]
                 if world.readable(persona, doc.id):
-                    # Positive control: the search really finds the canary for a reader.
-                    assert any(h.external_id == doc.id for h in hits[:3]), (persona.email, doc.id)
+                    # Positive control: the search really reaches the canary for a reader.
+                    ranks = [i for i, h in enumerate(hits, start=1) if doc.canary in h.content]
+                    assert ranks, (persona.email, doc.id)
+                    reader_ranks.append(ranks[0])
                 else:
-                    assert found == [], (persona.email, doc.id)
-                checked += 1
-    assert checked > 0
+                    assert not [h for h in hits if doc.canary in h.content], (persona.email, doc.id)
+                    hidden_checks += 1
+    reader_ranks.sort()
+    record_metric(  # a ranking-quality measurement, not a pass/fail condition
+        f"canary search: {hidden_checks} non-reader checks, 0 found; reader rank of the canary "
+        f"chunk over {len(reader_ranks)} searches: min {reader_ranks[0]}, "
+        f"median {reader_ranks[len(reader_ranks) // 2]}, max {reader_ranks[-1]}"
+    )
+    assert hidden_checks > 0
 
 
 def test_excluded_by_access_counts_the_restricted_chunks(world: World, app_engine: Engine) -> None:

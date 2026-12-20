@@ -45,6 +45,22 @@ def down_ollama() -> OllamaClient:
     return fake_ollama(handler)
 
 
+_METRICS: list[str] = []
+
+
+@pytest.fixture
+def record_metric() -> Callable[[str], None]:
+    """Report a measured value; printed in a "metrics" section at the end of the run."""
+    return _METRICS.append
+
+
+def pytest_terminal_summary(terminalreporter: Any) -> None:
+    if _METRICS:
+        terminalreporter.section("metrics")
+        for line in _METRICS:
+            terminalreporter.write_line(line)
+
+
 @pytest.fixture
 def make_settings() -> Callable[..., Settings]:
     return build_settings

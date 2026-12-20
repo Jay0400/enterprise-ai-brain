@@ -17,7 +17,9 @@ import {
   rowClass,
 } from "@/components/ui";
 import { apiGet, requireMe } from "@/lib/api";
-import type { DocumentItem } from "@/lib/types";
+import type { AdminDocumentItem, DocumentItem, GroupItem } from "@/lib/types";
+
+import { UploadForm } from "./upload-form";
 
 export const metadata: Metadata = { title: "Document Vault" };
 
@@ -35,10 +37,13 @@ async function Vault({ searchParams }: { searchParams: PageProps<"/vault">["sear
   const companyView = me.role === "admin" && view === "company";
 
   const readable = await apiGet<{ documents: DocumentItem[] }>("/api/documents");
-  // Admin-only on the API: the whole company, to show who can read what.
-  const all = companyView
-    ? await apiGet<{ documents: DocumentItem[] }>("/api/admin/documents")
-    : null;
+  // Admin-only on the API: the whole company, to show who can read what and how it is indexed.
+  const [all, groups] = companyView
+    ? await Promise.all([
+        apiGet<{ documents: AdminDocumentItem[] }>("/api/admin/documents"),
+        apiGet<{ groups: GroupItem[] }>("/api/admin/groups"),
+      ])
+    : [null, null];
 
   const tabs =
     me.role === "admin" ? (
@@ -52,24 +57,31 @@ async function Vault({ searchParams }: { searchParams: PageProps<"/vault">["sear
       </nav>
     ) : null;
 
-  if (all) {
+  if (all && groups) {
     const mine = new Set(readable.documents.map((d) => d.id));
     const restricted = all.documents.filter((d) => d.access.visibility === "groups").length;
+    const chunks = all.documents.reduce((sum, d) => sum + d.chunk_count, 0);
+    const notIndexed = all.documents.filter((d) => d.chunk_count === 0).length;
     return (
       <div className="mx-auto max-w-[1080px]">
         <PageHeader title="Document Vault" actions={tabs}>
-          Every document at {me.tenant.name} and who can read it. Admins manage access but get no
-          read bypass: the last column shows what your own groups let you read.
+          Every document at {me.tenant.name}, who can read it, and how it is indexed for search.
+          Admins manage access but get no read bypass: the last column shows what your own groups
+          let you read.
         </PageHeader>
         <Facts
           items={[
             { value: all.documents.length, label: "documents in the company" },
-            { value: all.documents.length - restricted, label: "readable by everyone" },
             { value: restricted, label: "restricted to groups" },
+            { value: chunks, label: notIndexed ? `chunks indexed (${notIndexed} documents not yet)` : "chunks indexed" },
             { value: `${mine.size}/${all.documents.length}`, label: "readable by you" },
           ]}
         />
-        <Table head={["Document", "Type", "Who can read it", "You"]} widths={["auto", "72px", "260px", "110px"]}>
+        <UploadForm csrfToken={me.csrf_token} tenantName={me.tenant.name} groups={groups.groups} />
+        <Table
+          head={["Document", "Type", "Who can read it", "Indexed", "You"]}
+          widths={["auto", "72px", "240px", "96px", "104px"]}
+        >
           {all.documents.map((doc) => (
             <tr key={doc.id} className={rowClass}>
               <td className={cellClass}>
@@ -78,6 +90,9 @@ async function Vault({ searchParams }: { searchParams: PageProps<"/vault">["sear
               <td className={`${cellClass} font-mono text-[11px] text-muted`}>{fileType(doc.mime_type)}</td>
               <td className={cellClass}>
                 <AccessChip access={doc.access} />
+              </td>
+              <td className={`${cellClass} font-mono text-[11px] whitespace-nowrap text-muted`}>
+                {doc.chunk_count > 0 ? `${doc.chunk_count} chunks` : <Chip>not indexed</Chip>}
               </td>
               <td className={cellClass}>
                 {mine.has(doc.id) ? <Chip tone="accent">can read</Chip> : <Chip>no access</Chip>}

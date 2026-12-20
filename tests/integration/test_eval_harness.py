@@ -7,6 +7,7 @@ harness works, and are not benchmark results.
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -28,7 +29,10 @@ SMOKE = Path(__file__).resolve().parents[2] / "eval" / "smoke_questions.jsonl"
 
 
 def test_harness_runs_end_to_end(
-    ingested_corpus: IngestedCorpus, app_engine: Engine, tmp_path: Path
+    ingested_corpus: IngestedCorpus,
+    app_engine: Engine,
+    tmp_path: Path,
+    record_metric: Callable[[str], None],
 ) -> None:
     questions = load_questions(SMOKE)
     report = evaluate(app_engine, HashingEmbeddings(), questions, k=10)
@@ -40,7 +44,7 @@ def test_harness_runs_end_to_end(
         assert 0.0 <= stats["mrr"] <= 1.0
         assert stats["latency_ms_p95"] >= stats["latency_ms_p50"] > 0
     summary = {m: (s["recall@10"], s["mrr"]) for m, s in report["modes"].items()}
-    print(f"smoke harness (not a benchmark; hashing embedder): recall@10, MRR = {summary}")
+    record_metric(f"smoke harness (not a benchmark; hashing embedder): recall@10, MRR = {summary}")
 
     path = write_report(
         report,

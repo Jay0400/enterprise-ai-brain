@@ -124,12 +124,13 @@ def all_tenant_documents(
     with get_engine(request).connect() as conn:
         listing = _list(conn, principal, only_readable=False)
         counts = tenant_chunk_counts(conn, principal.tenant_id)
-        ingested: dict[UUID, datetime | None] = dict(
-            conn.execute(
+        ingested: dict[UUID, datetime | None] = {
+            r.id: r.ingested_at
+            for r in conn.execute(
                 text("SELECT id, ingested_at FROM documents WHERE tenant_id = :t"),
                 {"t": principal.tenant_id},
-            ).tuples()
-        )
+            )
+        }
     return AdminDocumentList(
         documents=[
             AdminDocumentOut(

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -37,7 +37,7 @@ AUDITOR = "tom.becker@kestrel.example"
 
 
 def test_corpus_ingest_writes_every_document(
-    ingested_corpus: IngestedCorpus, owner_engine: Engine
+    ingested_corpus: IngestedCorpus, owner_engine: Engine, record_metric: Callable[[str], None]
 ) -> None:
     manifest, first = ingested_corpus.manifest, ingested_corpus.first_run
     expected = sum(
@@ -46,7 +46,7 @@ def test_corpus_ingest_writes_every_document(
     )
     assert (first.ingested, first.skipped) == (len(manifest.documents), 0)
     assert first.chunks_written == expected
-    print(  # shown in CI with -rP: the T05 ingestion metric (offline embedder)
+    record_metric(
         f"corpus ingest: {first.ingested} documents, {first.chunks_written} chunks, "
         f"{first.seconds} s (hashing embedder, CI runner)"
     )

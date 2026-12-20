@@ -23,6 +23,18 @@ export type DocumentItem = {
   access: { visibility: "tenant" | "groups"; groups: { slug: string; name: string }[] };
 };
 
+// GET /api/admin/documents adds how the document is indexed for search.
+export type AdminDocumentItem = DocumentItem & { chunk_count: number; ingested_at: string | null };
+
+export type GroupItem = { slug: string; name: string; kind: "department" | "project" };
+
+export type UploadResult = {
+  document_id: string;
+  title: string;
+  chunk_count: number;
+  embedding_model: string;
+};
+
 export type AuditEvent = {
   id: number;
   chain_seq: number;
