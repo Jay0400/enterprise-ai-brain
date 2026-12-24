@@ -4,6 +4,38 @@ Newest entry first. Only what actually happened. Metrics come from real command 
 
 ---
 
+### 2026-12-24: [Ops] Local database repair, Gemini indexing, live smoke test, README
+
+- **Status:** Done
+- **Built:**
+  - Brought the local database from migration 0002 to 0005 (`uv run python -m app.db.manage migrate`); sign-in had failed because the database container was stopped and, once running, the schema lacked `sessions.scope`.
+  - Indexed the corpus with Gemini (`uv run python -m app.ingest corpus`).
+  - Ran a live smoke test of `POST /api/query` with the 3 Security-page probes, and checked the audit chain.
+  - Created `README.md` (problem, architecture diagram, trade-offs, verified results, setup, tests).
+- **Tech used:** Gemini `gemini-embedding-001` and `gemini-3.5-flash-lite`, ParadeDB in Docker, uvicorn, Next.js dev server, a scratch script using `httpx2` against the running API.
+- **Decisions:**
+  - Web demo stays on port 3100 (the project default): port 3000 is now published by another project's container on this laptop.
+  - Kept the ingest's built-in 429 back-off instead of adding throttling; it finished without manual retries.
+- **Problems:**
+  - The first indexing attempt failed at its first database connection (Docker Desktop was off after a restart); nothing was written and no Gemini calls were made. Rerun after the user started Docker.
+  - Gemini returned HTTP 429 14 times during indexing (free-tier per-minute limit) and HTTP 503 once during the smoke test (prompt-injection probe as the no-groups user). The API returned 503 and wrote audit row 132 with `status = error`; the rerun passed.
+  - Older query audit rows 22–24 (before indexing) are `insufficient_evidence`, as expected with 0 chunks.
+- **Verification:**
+  - `docker compose start db` (user), then `uv run python -m app.db.manage current` → `0002`; `migrate` ran 0003, 0004, 0005; `current` → `0005`. `GET /health` → `{"status":"ok","db":"ok",...}`.
+  - Ingest log `ingest_done`: `ingested 100, skipped 0, chunks_written 603, seconds 366.05` (wall time 370.7 s including startup). Database: 603 chunks (kestrel 318, brightwater 285), all `gemini/gemini-embedding-001`; 100 `ingest.document` audit rows.
+  - Smoke test (scratch script, logs in through `POST /api/auth/login`, sends the Security-page questions, checks every citation against `GET /api/documents`): Aisha Rahman (hr, 27 readable documents) 3/3 pass, audit rows 126–128; Sam Ellis (no groups, 22 readable documents) 2/3, then 3/3 on rerun, audit rows 130, 131, 132 (error), 134–136.
+  - `GET /api/audit/verify` as the Kestrel auditor → `verified: true, rows: 85`.
+- **Metrics:**
+  - Indexing: 366.05 s for 100 documents / 603 chunks; rate-limit waits 250 s (14 × HTTP 429); embedding calls 103.4 s total, p50 1,021.6 ms, p95 1,451.6 ms, max 1,767.0 ms per document batch (n = 100).
+  - Live answers (server `timings_ms.total`, 8 successful questions): 1,049–5,067 ms; LLM step 635–4,398 ms; query embedding 357–583 ms. Single machine, not a benchmark (T14).
+  - Live probes: 6/6 pass after one rerun; 0 citations outside the user's readable documents.
+- **Who did what:** the user started Docker and the database and approved indexing on their Gemini key; migration, indexing, smoke test, README and this entry were AI-generated.
+- **What I learned:** (waiting for the user's own words)
+- **Next:** the user records the demo video on http://localhost:3100; then T12 or T13.
+- **Resume note:** Indexed a 100-document, 603-chunk corpus with Gemini embeddings and verified permission-aware answers live: 6 of 6 security probes (authorized, cross-tenant, prompt injection) passed with 0 out-of-scope citations.
+
+---
+
 ### 2026-12-21: [T09–T11 + Security Proof + MCP] Grounded answers, admin management, audit ledger, live probes, MCP server
 
 - **Status:** Done (local checks pass; full suite green in GitHub CI, see Verification). "What I learned" is still to come from the user.
