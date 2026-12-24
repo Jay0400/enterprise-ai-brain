@@ -128,7 +128,7 @@ async function Security() {
           </p>
           {canReadLedger ? (
             <Link href="/audit" className="mt-2 inline-block text-accent hover:underline">
-              Open the Audit Ledger and verify the chain â†’
+              Open the Audit Ledger and verify the chain →
             </Link>
           ) : (
             <p className="mt-2 text-muted">Auditors and admins can verify the chain in the Audit Ledger.</p>

@@ -34,8 +34,8 @@ function statuses(health: Health | null, mcp: McpTokenStatus | null): StatusItem
   }
   items.push(
     mcp?.active
-      ? { label: "MCP server", value: "stdio Â· token active", state: "ok" }
-      : { label: "MCP server", value: "stdio Â· no token", state: "off" },
+      ? { label: "MCP server", value: "stdio · token active", state: "ok", detail: mcp.command }
+      : { label: "MCP server", value: "stdio · no token", state: "off", detail: mcp?.command },
   );
   return items;
 }

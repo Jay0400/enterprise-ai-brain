@@ -99,7 +99,7 @@ export function McpConnect({ csrfToken, initial }: { csrfToken: string; initial:
           <p className="text-muted">
             Or from a terminal in the repository:{" "}
             <code className="font-mono text-[12px] text-ink">
-              {issued.token_env}=â€¦ {issued.command}
+              {issued.token_env}=… {issued.command}
             </code>
           </p>
         </div>
