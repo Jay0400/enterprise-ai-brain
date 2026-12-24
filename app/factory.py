@@ -10,10 +10,13 @@ from app.core.config import Settings, load_settings
 from app.core.db import create_db_engine
 from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging, get_logger
-from app.core.middleware import RequestContextMiddleware
+from app.core.middleware import BodyLimitMiddleware, RequestContextMiddleware
+from app.ingest.parsing import MAX_BYTES as MAX_UPLOAD_BYTES
 from app.llm.ollama import OllamaClient
 from app.llm.provider import ChatProvider, EmbeddingProvider
 from app.llm.registry import build_providers
+
+MAX_JSON_BODY_BYTES = 64 * 1024
 
 logger = get_logger("app")
 
@@ -64,6 +67,13 @@ def create_app(
     app.state.engine = engine
     app.state.providers = providers
     register_error_handlers(app)
+    # JSON bodies are small (a question is at most 1000 characters); the upload route streams
+    # with its own 5 MB check, so its limit is one byte higher and its own message wins.
+    app.add_middleware(
+        BodyLimitMiddleware,
+        default_limit=MAX_JSON_BODY_BYTES,
+        overrides={("POST", "/api/admin/documents"): MAX_UPLOAD_BYTES + 1},
+    )
     app.add_middleware(RequestContextMiddleware)
     app.include_router(health.router)
     app.include_router(auth.router)

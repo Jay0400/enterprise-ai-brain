@@ -14,6 +14,8 @@ def create_db_engine(settings: Settings) -> Engine:
     return create_engine(
         settings.database_url.get_secret_value(),
         pool_pre_ping=True,
+        # Error messages must not carry bound values (questions, answers, emails) into logs.
+        hide_parameters=True,
         pool_size=5,
         max_overflow=5,
         pool_timeout=5,

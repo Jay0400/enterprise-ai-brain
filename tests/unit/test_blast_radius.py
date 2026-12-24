@@ -121,6 +121,8 @@ def test_cursor_round_trip_and_rejection() -> None:
         ("dHJ1ZQ", (int,)),  # json `true`: a bool is not an int here
         ("W3RydWVd", (int,)),  # [true]
         ("a" * 600, (int,)),
+        (encode_cursor(2**63), (int,)),  # beyond Postgres bigint (T15)
+        (encode_cursor(-1), (int,)),
     ]:
         with pytest.raises(InvalidCursorError):
             decode_cursor(bad, *types)

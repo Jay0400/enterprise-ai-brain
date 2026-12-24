@@ -69,7 +69,7 @@ Every user belongs to exactly one tenant. No user or screen crosses tenants.
 | Metric | Definition | Target |
 |---|---|---|
 | **Restricted-chunk leaks** | Count of chunks the asker may not read that appear in BM25 results, vector results, fused results, LLM context, citations, or (by canary string) the answer text. Measured across every test user × probe query, including prompt-injection probes. Reported as "0 leaks across N checks". | 0 |
-| **recall@10** (vector, BM25, hybrid) | Per question: share of the gold source documents that appear among the documents of the top-10 retrieved chunks, as the question's `asked_as` user. Averaged over the 50 user-written questions. | Report as measured; no target |
+| **recall@10** (vector, BM25, hybrid) | Per question: share of the gold source documents that appear among the documents of the top-10 retrieved chunks, as the question's `asked_as` user. Averaged over the 50 answerable questions (AI-generated at the user's request since 2026-12-24; see ARCHITECTURE D21). | Report as measured; no target |
 | **Abstention accuracy** | On about 10 "should abstain" questions, the share answered "not enough evidence". On answerable questions, the share wrongly abstained. | Report as measured |
 | **p50 / p95 latency** | Server-side time from request to response, split into embed, retrieve, and generate stages. The 50-question set is run 3 times (n=150). Hardware is recorded alongside. | Report as measured |
 | **Cost per query** | API cost is $0, because models run locally. Tokens per query (prompt and completion) are recorded from Ollama's response counts. | Report as measured |
@@ -91,7 +91,7 @@ Note on sample size: with 50 questions, each question moves recall@10 by 2 perce
 | CPU inference is slow, so p95 latency may be tens of seconds | Choose a ~3B model by benchmark (T01); report retrieval latency separately from generation latency |
 | Small models may break the JSON output format or follow injected instructions | Use Ollama's JSON-schema output with one retry, then abstain. The security guarantee does not depend on the model, because it never receives restricted text. |
 | The BM25 extension may not push the access filter into its top-k search, which would lose recall (not leak) | Use scalar access columns (a documented pushdown pattern); a dedicated filter-before-rank test (T06) |
-| Synthetic corpus and questions can favour one retriever | User writes questions in their own words after the corpus is frozen; the corpus deliberately includes both keyword-heavy and paraphrase cases |
+| Synthetic corpus and questions can favour one retriever | Planned: the user writes questions after the corpus is frozen. **Changed 2026-12-24:** the user chose AI-generated questions, so this mitigation no longer applies; results are labelled as measured on an AI-generated set and treated as optimistic. The corpus still includes keyword-heavy and paraphrase cases |
 | No free host can run a local LLM well | MVP is local (Docker Compose); hosting is decided in Phase 3 |
 
 ## 9. Open questions

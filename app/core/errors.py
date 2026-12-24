@@ -9,7 +9,13 @@ from typing import Any, cast
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from app.core.logging import get_logger
+
+logger = get_logger("app.errors")
 
 _CODES_BY_STATUS: dict[int, str] = {
     400: "bad_request",
@@ -92,7 +98,18 @@ async def _handle_validation_error(request: Request, exc: Exception) -> JSONResp
     )
 
 
+async def _handle_db_unavailable(request: Request, exc: Exception) -> JSONResponse:
+    # Connection lost, statement timeout or pool exhausted: the service, not the request, failed.
+    # Log the class only; driver messages can include SQL, host or user names.
+    logger.warning("db_unavailable", error_type=type(exc).__name__)
+    return error_response(
+        503, "service_unavailable", "The database is unavailable.", _request_id(request)
+    )
+
+
 def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(AppError, _handle_app_error)
     app.add_exception_handler(StarletteHTTPException, _handle_http_exception)
     app.add_exception_handler(RequestValidationError, _handle_validation_error)
+    app.add_exception_handler(OperationalError, _handle_db_unavailable)
+    app.add_exception_handler(PoolTimeoutError, _handle_db_unavailable)

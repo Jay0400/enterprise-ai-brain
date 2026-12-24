@@ -15,6 +15,7 @@ from typing import Any
 from app.core.errors import AppError
 
 MAX_CURSOR_CHARS = 512
+BIGINT_MAX = 2**63 - 1  # Postgres bigint; larger ids would fail in SQL with a 500
 
 
 class InvalidCursorError(AppError):
@@ -44,6 +45,7 @@ def decode_cursor(cursor: str, *types: type[str] | type[int]) -> tuple[Any, ...]
         or len(values) != len(types)
         # bool is an int subclass: reject it explicitly.
         or not all(type(v) is t for v, t in zip(values, types, strict=True))
+        or any(type(v) is int and not 0 <= v <= BIGINT_MAX for v in values)
     ):
         raise InvalidCursorError
     return tuple(values)

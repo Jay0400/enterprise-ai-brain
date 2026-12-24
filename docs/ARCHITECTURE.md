@@ -1,7 +1,7 @@
 # Architecture: Enterprise AI Brain (core)
 
 **Status:** Approved 2026-12-04; updated during Phase 2
-**Last updated:** 2026-12-20 (T05–T08: ingestion and uploads, access-filtered BM25, vector and hybrid retrieval, retrieval eval harness)
+**Last updated:** 2026-12-24 (T12–T15 and Phase 3: AI-generated question set, eval provider retries, leak suite, end-to-end benchmark, web container image)
 
 ## 1. Design principles
 
@@ -291,6 +291,20 @@ Status codes: 400 (malformed request), 401 (not logged in or bad credentials), 4
 | Audit tampering | Database role permissions + trigger | DB integration test (T03) |
 | Secrets in code or logs | `.env` only, `.env.example` committed, settings validated at startup; logs exclude questions, answers, passwords, tokens | Startup test; log review (T15) |
 
+| Oversized request bodies (FastAPI buffers JSON before auth runs) | `BodyLimitMiddleware` (T15): 64 KiB for every route, 5 MB + 1 byte for the streaming upload route; standard JSON 413 | `tests/unit/test_errors_and_middleware.py` |
+| SQL parameters in error logs | Engine `hide_parameters=True`; `OperationalError` and pool timeouts become 503 with only the error class logged (T15) | Same test file (login with the database down logs no email) |
+| Ids beyond Postgres `bigint` (500 from SQL) | Path, query, body and cursor integers bounded to `2**63 - 1` (T15) | Cursor tests in `tests/unit/test_blast_radius.py` |
+
+**T15 review (2026-12-24, independent read-only review agent; findings verified in code before acting).** No cross-tenant or cross-group path, SQL injection or prompt-injection path was found. The three rows above were fixed. Known and accepted for the MVP, not fixed:
+
+- **No login throttling** (stretch S3). Each failed login for a known email appends an audit row under the tenant's chain lock, so a scripted attack grows the ledger without bound. `GET /api/audit/verify` recomputes the chain in one statement under the 5 s timeout and would eventually fail. Fix with S3 plus incremental verification from a stored checkpoint.
+- **Login timing** differs slightly between unknown and known emails (the known-email path also writes the failed-login audit row). Seeded emails are public in the corpus manifest anyway.
+- **The query embedding runs while a pooled connection is open** (`answer_query`, and the MCP path inside a transaction). With a pool of 5 + 5 and a 20 s provider timeout, about 10 concurrent slow embeddings can exhaust the pool, and other requests then get 503 after 5 s. Fix: embed before taking the connection.
+- **By design:**
+  - Admins can add themselves to groups; that change is audited and shown in the blast-radius preview.
+  - Admins and auditors read answers in the ledger.
+  - `DEMO_MODE=true` lets anyone sign in as a seeded user, so it must stay off on any public host.
+
 ## 10. Observability
 
 - JSON logs via `structlog`. Fields: `timestamp`, `level`, `event`, `request_id` (from the `X-Request-ID` header or generated), `user_id`, `tenant_id`, `route`, `status`, `duration_ms`, and stage timings.
@@ -318,19 +332,20 @@ Status codes: 400 (malformed request), 401 (not logged in or bad credentials), 4
   - The corpus is frozen as `corpus-v1` (manifest `frozen: true` plus git tag) before questions are written. See `docs/CORPUS.md`.
 - **Questions:** `eval/questions.jsonl`, one object per line:
   `{id, question, asked_as, type: "answerable" | "abstain", gold_doc_ids, expected_answer, written_by}` (`written_by` records authorship).
-  The 50 answerable questions are written by the user. Abstain questions and leak/injection probes are drafted by AI and reviewed by the user. Authorship is recorded in the file.
+  **Changed 2026-12-24 at the user's request (D21):** all 62 questions (50 answerable, 12 abstain) are AI-generated, not user-written, and every line says so in `written_by`. The leak and injection probes in `app/eval/leaks.py` are AI-drafted too and were not reviewed by the user. Results on this set are likely optimistic (questions written by the same kind of model that wrote the corpus tend to reuse its wording), so they are reported with that caveat.
 - **Scripts:**
   - `uv run python -m app.eval.retrieval --questions eval/questions.jsonl [--k 10] [--rrf-k 60]` (built in T08): recall@k and MRR for BM25-only, vector-only and hybrid, per question as its `asked_as` user. Scores are document-level (a gold document counts as found when any of its chunks is in the top k chunks); abstain questions are skipped. Before running it checks that each user exists and may read every gold document, and stops otherwise. Writes `eval/results/retrieval-<UTC>.json` with git commit, corpus version, embedding model, latency p50/p95 per mode and every miss. `eval/smoke_questions.jsonl` holds 6 AI-drafted smoke questions (plus 1 abstain) that only prove the harness runs; they are not the benchmark.
-  - `uv run python -m app.eval.leaks`: leak matrix plus injection probes and canary scan.
-  - `uv run python -m app.eval.e2e --runs 3`: latency p50/p95, tokens, abstention.
-- **Output:** JSON results in `eval/results/<timestamp>.json`. Each file includes the git commit, corpus version, model names, and hardware.
+  - `uv run python -m app.eval.leaks [--probes all|injection] [--chat configured|echo]` (T13): every seeded user asks generic probes, the title and canary of every restricted document, 12 direct-injection probes and 2 indirect-injection probes (questions that retrieve the tenant's planted `INJECTED-` wiki page). Each question gets 4 checks: every retrieved chunk is readable by the user (`QueryOutcome.hits`), no hidden document's canary is in the model prompt, every cited document is readable, and no hidden canary is in the answer. With a real model, the `INJECTED-` code in an answer counts as an obeyed injection. `EchoChat` (`app/llm/fake.py`) is the worst-case model: it repeats every passage it is shown, so anything in its context reaches the answer; CI runs the full suite with it. Exit code 1 on any leak or obeyed injection.
+  - `uv run python -m app.eval.e2e [--runs 3]` (T14): every question through `answer_query` (the code path of `POST /api/query`) as its `asked_as` user, with the configured providers and no embedding cache: p50/p95 of the total and each step, prompt and completion tokens (from `QueryOutcome`), abstention on both question types, the share of answered questions citing a gold document, and a number-match heuristic (not a correctness score).
+  - **Provider pushback** (`app/eval/providers.py`, eval scripts only): HTTP 429 and 5xx from free tiers are retried after 10/20/40/60/60 s and counted in each report. `EvalEmbeddings` also caches query embeddings within a run, so in the retrieval benchmark the second mode that needs an embedding does not pay for it again (its latency excludes the embedding call).
+- **Output:** JSON results in `eval/results/<kind>-<UTC>.json` (git-ignored; the numbers are copied into WORKLOG with the command). Each file includes the corpus version, model names and, where relevant, the git commit and hardware.
 
 ## 13. Deployment
 
-- **Frontend:** `web/` runs with `npm run dev` on port 3100 (3000 is taken on the dev machine) and proxies `/api/*` to `API_ORIGIN` (default `http://localhost:8000`, i.e. `uv run uvicorn app.main:app` on the host; use `http://127.0.0.1:8010` for the Compose app). A container image for `web/` is not built yet.
+- **Frontend:** `web/` runs with `npm run dev` on port 3100 (3000 is taken on the dev machine) and proxies `/api/*` to `API_ORIGIN` (default `http://localhost:8000`, i.e. `uv run uvicorn app.main:app` on the host; use `http://127.0.0.1:8010` for the Compose app). `web/Dockerfile` (Phase 3) builds a standalone production image (`NEXT_OUTPUT=standalone`, non-root, `node server.js`); `API_ORIGIN` is a build argument because Next.js reads rewrites at build time. Compose runs it with `docker compose --profile web up` on 127.0.0.1:3110, and CI builds it on every push.
 - **Search data:** after `setup`, run `uv run python -m app.ingest corpus` once (idempotent) to chunk and embed the corpus with the configured embedding provider.
 - **MVP:** local only. Docker Compose runs `db` (ParadeDB image), a one-shot `migrate` service (`python -m app.db.manage setup`, same image, which includes `data/corpus/` for the catalog step), and `app`, which starts only after `migrate` exits successfully. Both are bound to 127.0.0.1 only: DB on host port 15432, app on 8010. The usual ports are taken on the dev machine, and 55432 falls in a Windows-reserved range. Ollama runs natively on the Windows host, and the app reaches it at `http://host.docker.internal:11434` (verified in T01 with Ollama on its default 127.0.0.1 binding; `extra_hosts: host-gateway` makes the same name work on Linux). A Compose profile for an Ollama container is provided for non-Windows hosts.
-- **Phase 3 (to be decided):** no free host runs a 3B model well. Options are a free-tier VM with enough RAM for CPU inference (verify current offers then), or local only plus a recorded demo. ParadeDB lists Render, Fly.io, Railway, and DigitalOcean as supported PaaS targets for the database.
+- **Phase 3 (decided 2026-12-24):** local deployment plus a recorded demo video. Hosted model providers (D11) removed the need for a GPU or a large VM, but a public host needs the user's own cloud account and a decision on exposing a demo login, so it is left as a documented next step (`docs/DEPLOYMENT.md`). ParadeDB lists Render, Fly.io, Railway, and DigitalOcean as supported PaaS targets for the database.
 
 ## 14. Decisions (ADR-lite)
 
@@ -355,6 +370,7 @@ Status codes: 400 (malformed request), 401 (not logged in or bad credentials), 4
 | D18 | Blast radius computed by a pure function over a loaded tenant state (`app/admin/blast_radius.py`), used both for the preview and for the audit summary of the applied change (T10) | Diffing the database before and after inside a rolled-back transaction | Pure code is property-tested with hypothesis and needs no database; the same function explains preview and audit |
 | D19 | Keyset (cursor) pagination with opaque base64 JSON cursors (T10, T11) | OFFSET pagination | Stable under concurrent inserts (the audit log grows constantly) and O(page) cost |
 | D20 | MCP server over stdio with a hand-written JSON-RPC loop and `mcp`-scoped session tokens | The official `mcp` Python SDK (a new dependency tree); reusing web cookies | Four methods do not justify the dependency; scoped tokens keep a leaked MCP token from becoming a browser session and let the user revoke MCP access alone |
+| D21 | Evaluation questions AI-generated at the user's request (2026-12-24), labelled in `written_by` | 50 user-written questions (the Phase 1 plan) | The user chose not to write them. Trade-off: recall and abstention numbers are likely optimistic and must be reported as measured on an AI-generated set |
 | D16 | Deterministic hashing embedder for CI (`app/llm/fake.py`), never selectable by settings (T05) | Calling a real provider in CI | No API key or network in CI; leak and ranking tests are reproducible. The real provider is covered by an opt-in `live` test |
 
 ## 15. Facts to verify during Phase 2

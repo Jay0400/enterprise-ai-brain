@@ -19,7 +19,7 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel
 from sqlalchemy import text
 
-from app.api.pagination import decode_cursor, encode_cursor
+from app.api.pagination import BIGINT_MAX, decode_cursor, encode_cursor
 from app.audit.chain import verify_chain
 from app.auth.deps import get_engine, require_role
 from app.auth.principal import Principal
@@ -143,7 +143,7 @@ def audit_events(
     limit: Annotated[int, Query(ge=1, le=200)] = 100,
     cursor: Annotated[str | None, Query(max_length=512)] = None,
     event_type: Annotated[list[EventType] | None, Query(max_length=20)] = None,
-    user_id: Annotated[int | None, Query(ge=1)] = None,
+    user_id: Annotated[int | None, Query(ge=1, le=BIGINT_MAX)] = None,
     since: Annotated[datetime | None, Query(alias="from")] = None,
     until: Annotated[datetime | None, Query(alias="to")] = None,
 ) -> AuditList:

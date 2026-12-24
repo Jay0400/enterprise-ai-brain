@@ -21,7 +21,7 @@ Database tests need Postgres. Docker is not run on the dev laptop unless the use
 | Metric | Produced in | Recorded in |
 |---|---|---|
 | Zero restricted chunks across permission tests, including prompt injection | T06, T07 (retrieval layer), T13 (end to end with LLM) | WORKLOG T13 |
-| recall@10 for vector-only, BM25-only, hybrid on the 50 user-written questions | T12 | WORKLOG T12 |
+| recall@10 for vector-only, BM25-only, hybrid on the 50 answerable questions (AI-generated since 2026-12-24, D21) | T12 | WORKLOG T12 |
 | p95 latency (and p50, stage breakdown) | T14 | WORKLOG T14 |
 | Cost per query ($0 API; tokens per query measured) | T14 | WORKLOG T14 |
 | Abstention accuracy | T14 | WORKLOG T14 |
@@ -32,8 +32,8 @@ Database tests need Postgres. Docker is not run on the dev laptop unless the use
 |---|---|---|
 | Install Ollama on the host (I will give the exact steps) | T01 | T01 onward |
 | Permission to create the GitHub repo `enterprise-ai-brain` and push | T00 | Only CI runs on GitHub |
-| 50 hand-written questions with expected answers and source documents, in your own words, written **after** the corpus is frozen (T02) | T12 | T12 |
-| Review of AI-drafted abstain questions and injection probes | T13 | T13 |
+| ~~50 hand-written questions~~ Replaced 2026-12-24 at the user's request by 62 AI-generated questions (D21) | T12 | — |
+| ~~Review of AI-drafted abstain questions and injection probes~~ Not done; reported as unreviewed | T13 | — |
 
 ---
 

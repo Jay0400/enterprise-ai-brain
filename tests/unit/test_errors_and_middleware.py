@@ -120,3 +120,30 @@ def test_request_log_is_json_with_request_id_and_no_query_string(
     assert entry["level"] == "info"
     assert "timestamp" in entry
     assert "someone@example.com" not in json.dumps(lines)
+
+
+def test_oversized_json_body_is_rejected_before_parsing(client: TestClient) -> None:
+    """T15: unauthenticated JSON routes buffer the body before auth runs, so the app caps it."""
+    big = json.dumps({"question": "x" * (70 * 1024)})
+    for path in ("/_test/strict", "/api/auth/login"):
+        response = client.post(path, content=big, headers={"Content-Type": "application/json"})
+        assert response.status_code == 413
+        _assert_error_shape(response.json(), "payload_too_large")
+
+
+def test_database_outage_is_503_and_logs_no_bound_values(
+    capsys: pytest.CaptureFixture[str], make_settings: Callable[..., Settings]
+) -> None:
+    """T15: a database error must not write SQL parameters (here the email) into the logs."""
+    app = create_app(make_settings(UNREACHABLE_DB_URL, db_connect_timeout_s=1))
+    with TestClient(app) as client:
+        capsys.readouterr()
+        response = client.post(
+            "/api/auth/login", json={"email": "someone@example.com", "password": SECRET_INPUT}
+        )
+    assert response.status_code == 503
+    _assert_error_shape(response.json(), "service_unavailable")
+    out = capsys.readouterr().out
+    assert "db_unavailable" in out
+    assert "someone@example.com" not in out
+    assert SECRET_INPUT not in out

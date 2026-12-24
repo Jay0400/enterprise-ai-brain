@@ -1,5 +1,7 @@
 # Corpus v1 and how to write the 50 evaluation questions
 
+> **2026-12-24:** at the user's request the questions in `eval/questions.jsonl` were AI-generated instead (50 answerable, 12 abstain; each line says so in `written_by`). The guide below is kept for anyone who wants to replace them with hand-written ones.
+
 `corpus-v1` is frozen: 100 fictional documents for two fictional companies.
 
 | Where | What |

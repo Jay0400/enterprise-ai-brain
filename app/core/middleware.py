@@ -1,4 +1,5 @@
-"""Request context middleware: request IDs, one access-log line per request, last-resort 500s."""
+"""Request context middleware: request IDs, one access-log line per request, last-resort 500s;
+and a request body size limit."""
 
 import re
 import time
@@ -6,6 +7,7 @@ import uuid
 
 import structlog
 from starlette.datastructures import Headers, MutableHeaders
+from starlette.exceptions import HTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core.errors import error_response
@@ -15,6 +17,41 @@ REQUEST_ID_HEADER = "X-Request-ID"
 _VALID_REQUEST_ID = re.compile(r"[A-Za-z0-9._-]{1,64}")
 
 logger = get_logger("app.request")
+
+
+class BodyLimitMiddleware:
+    """Caps request bodies before FastAPI buffers and parses them (it reads the body before
+    running auth dependencies). The 413 is raised from inside the body read as an HTTPException,
+    so the app's error handlers answer it in the standard JSON shape. Checks the declared
+    Content-Length first and counts the bytes actually received as well (chunked uploads)."""
+
+    def __init__(
+        self, app: ASGIApp, default_limit: int, overrides: dict[tuple[str, str], int]
+    ) -> None:
+        self.app = app
+        self.default_limit = default_limit
+        self.overrides = overrides  # (method, path) -> limit, e.g. the streaming upload route
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        limit = self.overrides.get((scope["method"], scope["path"]), self.default_limit)
+        declared = Headers(scope=scope).get("content-length", "")
+        received = 0
+
+        async def limited_receive() -> Message:
+            nonlocal received
+            if declared.isdigit() and int(declared) > limit:
+                raise HTTPException(413)
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > limit:
+                    raise HTTPException(413)
+            return message
+
+        await self.app(scope, limited_receive, send)
 
 
 class RequestContextMiddleware:

@@ -19,7 +19,7 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import text
 
@@ -33,7 +33,7 @@ from app.admin.service import (
     preview_user_change,
     update_user,
 )
-from app.api.pagination import decode_cursor, encode_cursor
+from app.api.pagination import BIGINT_MAX, decode_cursor, encode_cursor
 from app.auth.deps import get_engine, require_role
 from app.auth.principal import Principal, Role
 
@@ -228,7 +228,12 @@ class ChangeOut(BaseModel):
 
 
 @router.patch("/users/{user_id}", response_model=ChangeOut)
-def patch_user(admin: AdminUser, user_id: int, body: UserPatch, request: Request) -> ChangeOut:
+def patch_user(
+    admin: AdminUser,
+    user_id: Annotated[int, Path(ge=1, le=BIGINT_MAX)],
+    body: UserPatch,
+    request: Request,
+) -> ChangeOut:
     change = update_user(
         get_engine(request),
         admin,
@@ -372,7 +377,7 @@ class DocumentAccessPreview(AccessPatch):
 
 class UserPreview(_Strict):
     change: Literal["user"]
-    user_id: int
+    user_id: Annotated[int, Field(ge=1, le=BIGINT_MAX)]
     groups: Slugs | None = None
     is_active: bool | None = None
 
