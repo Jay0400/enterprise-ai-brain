@@ -2,7 +2,7 @@
 
 A permission-aware question-answering service over company documents. Every answer comes only from documents the asking user may read, cites its sources inline, or says there is not enough evidence; every question lands in a tamper-evident audit log.
 
-> **Status:** MVP tasks T00–T11 are done (see [docs/TASKS.md](docs/TASKS.md)). Still open: the recall benchmark on user-written questions (T12), the full end-to-end leak and injection suite (T13), the latency/token benchmark (T14) and a hardening pass (T15). No hosted demo yet.
+> **Status:** all MVP tasks (T00–T15) are done; see [docs/TASKS.md](docs/TASKS.md). It runs locally, with a [45-second demo video](docs/media/demo-45s.mp4). There is no public deployment ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) describes the path).
 
 ## The problem
 
@@ -48,13 +48,35 @@ Full design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Scope: [docs/PRD.md](
 
 ## Verified results
 
-Measured, with the run or command recorded in [docs/WORKLOG.md](docs/WORKLOG.md):
+Measured on 2026-12-24 unless noted. Every number below is in [docs/WORKLOG.md](docs/WORKLOG.md) with the command that produced it.
 
-- **Leak matrix (CI, every push):** 14 users × 133 probes = 1,862 searches in each of BM25, vector and hybrid mode; **0 leaks**.
-- **Test suite (CI):** 473 tests passed (unit + integration on a real ParadeDB service container).
-- **Indexing and live answers:** 603 chunks indexed in 366 s; 6 of 6 live security probes passed (see below).
+**Leaks and prompt injection.** Results: **0 leaks** in every run below. Each question is checked 4 ways: every retrieved chunk is readable by the user, no hidden document's canary string is in the model prompt, every citation is readable, and no hidden canary is in the answer.
+- **CI on every push:** a worst-case "echo" model repeats every passage it is shown, so anything in its context would reach the answer. 14 users × 147 questions = 2,058 questions, × 4 checks = 8,232 checks, 0 leaks. The probes cover generic questions, the title and canary of every restricted document, and direct and indirect prompt injection.
+- **Live, with Gemini `gemini-3.5-flash-lite`:** the injection probes only. 784 checks, 0 leaks. **0 of 28** answers to the indirect-injection questions obeyed the instruction planted in an allowed document.
+- **Retrieval leak matrix (CI):** 1,862 searches in each of BM25, vector and hybrid mode, 0 leaks.
 
-Recall@10 and end-to-end latency are **not measured yet** (T12, T14).
+**Retrieval quality (T12).** recall@10 over 50 answerable questions, with Gemini `gemini-embedding-001`:
+
+| | BM25 | Vector | Hybrid (RRF) |
+|---|---|---|---|
+| recall@10 | 0.91 | 1.00 | 1.00 |
+| MRR | 0.78 | 1.00 | 0.94 |
+
+The questions are **AI-generated** (the project owner chose not to write them), so these numbers are likely optimistic. BM25's 5 misses are paraphrases that share no keywords with the document, such as "money for unused vacation days" versus "PTO payout".
+
+**End to end (T14).** 3 runs × 62 questions through the real answer path, laptop calling the Gemini free tier. 181 of 186 succeeded; 5 failed with HTTP 429 after retries when the free-tier quota ran out.
+
+| Measure | Result |
+|---|---|
+| Server-side latency | p50 **2.25 s**, p95 **4.89 s**. The model call is p50 1.79 s; the query embedding p50 0.42 s; access filter + BM25 + vector search + fusion + fetch together about 30 ms at p50 |
+| Tokens per answer | about 1,446 prompt and 57 completion (mean) |
+| Abstention | 95.3% of answerable questions answered; 90.6% of unanswerable ones abstained. All 3 misses are one question, where the model correctly said the details are not public yet |
+| Grounding | 100% of answered questions cite a correct source document |
+| Cost | $0 (free tier) |
+
+Answer correctness is **not measured**: no human grading was done.
+
+**Tests.** 503 tests pass in CI: unit tests plus integration tests on a real ParadeDB service container.
 
 ## Live verification
 
@@ -65,7 +87,7 @@ Run on 2026-12-24 on the dev laptop against the local stack (ParadeDB in Docker,
 - One Gemini call returned HTTP 503 during the first pass; the API answered 503 and wrote an `error` audit row, and the rerun passed.
 - Audit chain verified intact afterwards (85 rows for the tenant).
 
-This is a smoke test on one machine, not a benchmark: p50/p95 latency and token counts belong to T14.
+This was a smoke test; the benchmark numbers are in the section above.
 
 ## Local setup
 
@@ -84,6 +106,16 @@ cp .env.example .env.local      # API_ORIGIN, DEMO_USER_PASSWORD (= SEED_USER_PA
 npm run dev                     # http://localhost:3100, with the demo persona picker
 ```
 
+Everything in containers (API, database, migrations and the production web build) is covered in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): `docker compose --profile web up --build`.
+
+Benchmarks (they call the configured providers):
+
+```bash
+uv run python -m app.eval.retrieval                    # recall@10 / MRR per mode (T12)
+uv run python -m app.eval.leaks --probes injection     # live leak + injection suite (T13)
+uv run python -m app.eval.e2e --runs 3                 # latency, tokens, abstention (T14)
+```
+
 MCP server (create a token on the Security page first):
 
 ```bash
@@ -99,8 +131,16 @@ uv run pytest -m live                        # opt-in, calls the real Gemini API
 cd web && npm run lint && npx tsc --noEmit && npm run build
 ```
 
-CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs all of the above except `live`, plus the Docker image build, on every push.
+CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs all of the above except `live` on every push, and builds both Docker images (API and web).
 
 ## Demo
 
-No hosted demo yet; a short recorded walkthrough will be linked here.
+[45-second walkthrough](docs/media/demo-45s.mp4), recorded against the local stack with live Gemini answers. Waits are shown at 4× speed, and labelled as such.
+
+It shows:
+- an HR employee getting a cited answer from the salary-bands document, with the passage drawer and the Answer Receipt;
+- a colleague without HR access asking the same question and getting "not enough evidence";
+- the Security page's live probes;
+- an auditor verifying the hash-chained ledger.
+
+No public deployment: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) lists what it would take.

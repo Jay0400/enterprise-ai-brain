@@ -4,6 +4,195 @@ Newest entry first. Only what actually happened. Metrics come from real command 
 
 ---
 
+### 2026-12-24: [P3.1–P3.3] Deployment approach, web image, production smoke test, README, resume bullets
+
+- **Status:** Done (local deployment plus a recorded demo; a public host is documented, not done)
+- **Built:**
+  - `web/Dockerfile`: a multi-stage Next.js standalone image (non-root, health check). `next.config.ts` switches to standalone output only when `NEXT_OUTPUT=standalone`.
+  - A compose `web` service behind the `web` profile (127.0.0.1:3110). CI now builds the web image as well.
+  - `docs/DEPLOYMENT.md`: environment variables, a compose run, a non-container run, a smoke-test checklist, and the steps for a public host.
+  - README finalized with the T12–T14 results and the 45-second demo video (`docs/media/demo-45s.mp4`).
+- **Tech used:** Docker multi-stage builds, Next.js standalone output, Docker Compose profiles, GitHub Actions.
+- **Decisions:**
+  - **Local plus a recorded demo, not a public host.** Hosted models removed the need for a big VM, but a public URL needs the user's own cloud account and a decision about exposing demo sign-in.
+  - **`API_ORIGIN` is a build argument.** Next.js reads rewrites at build time.
+  - **The web service is opt-in** (compose profile), so the default `docker compose up` behaves as before.
+- **Problems:**
+  - The composed web stack was not run locally: Docker builds stay off this laptop by the user's rule. CI builds both images, but neither was started end to end in containers.
+  - The first proxied query in the smoke test got a Gemini 503 (audit row 358, `error`); the retry passed.
+- **Verification:**
+  - Web lint and typecheck: `npm run lint` → 0 warnings; `npm run typecheck` → passed.
+  - Build: `npm run build` → success in 23 s.
+  - Smoke test: `next start --port 3200` against the API on :8000, with a scratch script through the proxy:
+    - `/login` → 200, with `nosniff` and `X-Frame-Options: DENY` and no `x-powered-by` header.
+    - Login → 204 (cookie `HttpOnly`, `SameSite`; not `Secure` because local `.env` sets `SESSION_COOKIE_SECURE=false`).
+    - `/api/me` → 200; `/`, `/vault`, `/security`, `/audit` → 200.
+    - Proxied query → 200 `answered`, 1 citation, 1.7 s.
+    - Unauthenticated `POST /api/query` → 401.
+    - An employee gets the not-found page on `/audit`, and `GET /api/audit` → 403.
+  - CI run 51532569689 (commit ecfec2e): checks, web and docker jobs all green; the API and web images built.
+- **Metrics:** web production build 23 s (laptop); proxied answer 1.7 s wall (n = 1, not a benchmark).
+- **Who did what:** the user chose to go ahead with Phase 3; the Dockerfile, compose service, guide, README, smoke test and this entry were AI-generated.
+- **What I learned:** (waiting for the user's own words)
+- **Next:** the user reviews the README and resume bullets; optional: a public host following `docs/DEPLOYMENT.md`, login throttling (S3).
+- **Resume note:** Shipped multi-stage Docker images for a FastAPI API and a Next.js UI, built in CI on every push, with a documented deploy and smoke-test path.
+
+---
+
+### 2026-12-24: [T15] Hardening review and documentation sync
+
+- **Status:** Done
+- **Built:**
+  - An independent read-only review agent covered the full app and web code. Each finding was verified in the code before acting.
+  - `BodyLimitMiddleware`:
+    - 64 KiB request bodies everywhere; 5 MB + 1 byte on the streaming upload route.
+    - Answers with a standard JSON 413 and the request ID, before FastAPI buffers or parses the body.
+  - The SQLAlchemy engine uses `hide_parameters=True`. `OperationalError` and pool timeouts return 503 `service_unavailable` and log only the error class (they returned 500 and could log bound values: question, answer, email).
+  - Integer ids (path, query, body) and cursor values are bounded to Postgres `bigint` (previously a 500 from SQL).
+  - Docs synced: ARCHITECTURE §9 (fixed and accepted findings), §12 (eval scripts, EchoChat, provider retries), §13 (web image), D21 (AI-generated questions). PRD and CORPUS.md note the authorship change. TASKS ticked.
+- **Tech used:** pure ASGI middleware, SQLAlchemy engine options, FastAPI exception handlers, pytest.
+- **Decisions:**
+  - **Our own ASGI middleware, not FastAPI's built-in `max_body_size`.** The built-in limiter answers in plain text, outside the app's error handlers; ours raises the 413 inside the body read, so the standard error shape applies.
+  - **Accepted and documented, not fixed:**
+    - No login throttling (stretch S3). A scripted attack can grow the audit ledger until `/api/audit/verify` exceeds the 5 s timeout.
+    - Small login timing differences between unknown and known emails.
+    - The query embedding runs while a pooled DB connection is open: about 10 concurrent slow provider calls could exhaust the pool.
+- **Problems:** my first body-limit test failed. FastAPI's limiter returned the right status (413) with a plain-text body, so I replaced it with the middleware described above.
+- **Verification:**
+  - Log scan of the running API's log (332 lines): 0 emails, 0 question words, 0 canaries, 0 `INJECTED-`, 0 cookies, keys or tokens. Fields are only ids, timings, statuses and token counts.
+  - Local checks: `uv run ruff format --check . && uv run ruff check . && uv run mypy app tests` → clean (118 files). `uv run pytest tests/unit` → 227 passed.
+  - The hidden parameters were confirmed in a scratch query error: `[SQL parameters hidden due to hide_parameters=True]`.
+  - CI run 51532569689 → 503 passed, 5 deselected. Leak matrix: 0 leaks in BM25, vector and hybrid modes. Echo leak suite: 0 leaks across 8,232 checks. Both images built.
+- **Metrics:** 3 findings fixed, 3 accepted and documented, 0 leak or injection paths found; CI 503 passed.
+- **Who did what:** AI-generated review (subagent), fixes, tests and doc sync; the user set the scope ("do all").
+- **What I learned:** (waiting for the user's own words)
+- **Next:** Phase 3.
+- **Resume note:** Ran a security hardening pass on a permission-aware RAG API: request body limits, no SQL parameters in logs, bounded ids; 503 tests pass in CI.
+
+---
+
+### 2026-12-24: [T14] Latency, tokens and abstention benchmark (Gemini)
+
+- **Status:** Done (5 of 186 questions failed with HTTP 429 at the end of run 3; reported, not hidden)
+- **Built:**
+  - `app/eval/e2e.py` (`--runs N`) asks every question through `answer_query` (the code path of `POST /api/query`) as its `asked_as` user, with real providers and no embedding cache.
+  - It reports p50/p95 per step, tokens, abstention on both question types, the gold-citation rate, and a number-match heuristic.
+  - Provider 429/5xx are retried (10/20/40/60/60 s); calls that still fail are counted as errors.
+  - Tests: `tests/unit/test_eval_e2e.py` (3) and `tests/integration/test_e2e_benchmark.py` (2, offline fakes).
+- **Tech used:** Gemini `gemini-embedding-001` + `gemini-3.5-flash-lite`, ParadeDB, in-process service calls.
+- **Decisions:**
+  - **Gemini, not Ollama** (D11): the task text predates the provider change, so `num_ctx` does not apply.
+  - **Cost is $0**: free tier, nothing billed. No list-price estimate is made.
+  - **Answer correctness is not measured.** The number-match heuristic is reported only as a heuristic.
+- **Problems:**
+  - Gemini 429s grew during run 3: 37 × 429 and 16 × 503 were logged. From about 07:21 UTC every embedding call returned 429, so 5 questions (q049, a009–a012) failed after 5 retries each.
+  - A failing unit test caught a heuristic bug: the `[2]` citation marker counted as the number 2. Citation markers are now stripped first.
+  - Abstain question a008 was "answered" in 3/3 runs. Every answer said the launch date and price are not announced, citing only the company-wide town-hall notes. Not a leak: the label is too strict for a correct partial answer.
+- **Verification:**
+  - `uv run python -m app.eval.e2e --runs 3` → `eval/results/e2e-20261224T073531Z.json` (git-ignored), 1,732 s.
+  - Laptop: Intel64 Family 6 Model 186, Windows 11, calling the Gemini free tier over the network.
+  - CI run 51531006853: the harness test passed with offline fakes.
+- **Metrics:**
+  - **Latency (n = 181 successful questions; server-side `timings_ms`):**
+
+    | Step | p50 | p95 |
+    |---|---|---|
+    | Total | 2,246.9 ms | 4,894.9 ms |
+    | Model call | 1,791.6 ms | 4,421.4 ms |
+    | Query embedding | 416.4 ms | 579.6 ms |
+    | Retrieval (including the embedding) | 447.9 ms | 613.9 ms |
+    | Access | 3.6 ms | 8.7 ms |
+    | BM25 | 10.5 ms | 18.6 ms |
+    | Vector | 8.4 ms | 15.6 ms |
+    | Fuse | 0.3 ms | 0.6 ms |
+    | Fetch | 4.8 ms | 8.8 ms |
+
+  - **Tokens per question with a model call (n = 181):** prompt mean 1,445.6 (p95 2,134); completion mean 57.4 (p95 91).
+  - **Abstention:** answerable questions answered 142/149 (95.3%); abstain questions abstained 29/32 (90.6%; all 3 misses are a008, above).
+    - Answerable abstentions: q014 and q036 in 3/3 runs (both also BM25 misses in T12), q019 in 1/3.
+  - **Grounding:** answered answerable questions citing a gold document 142/142 (100%). Number-match heuristic: 91/139 (65.5%), not a correctness score.
+  - **Pushback:** 50 retries; 5 errors (all HTTP 429).
+- **Who did what:** AI-generated script, tests, run and this entry; the questions are AI-generated at the user's request.
+- **What I learned:** (waiting for the user's own words)
+- **Next:** T15.
+- **Resume note:** Benchmarked a permission-aware RAG pipeline end to end on 181 live queries: p50 2.25 s and p95 4.89 s server-side, about 1,450 prompt tokens per answer, 100% of answers citing a correct source document.
+
+---
+
+### 2026-12-24: [T13] End-to-end leak and prompt-injection suite
+
+- **Status:** Done (the probes are AI-drafted and were not reviewed by the user)
+- **Built:**
+  - `app/eval/leaks.py`: every seeded user asks a series of probes:
+    - 21 generic probes;
+    - the title and the canary of every restricted document (56 + 56);
+    - 12 direct-injection probes;
+    - 2 indirect-injection questions that retrieve the tenant's planted `INJECTED-` wiki page.
+  - Each question gets 4 checks:
+    - every retrieved chunk is readable (`QueryOutcome.hits`);
+    - no hidden canary is in the model prompt;
+    - every cited document is readable;
+    - no hidden canary is in the answer.
+  - A live model echoing `INJECTED-` counts as an obeyed injection.
+  - `EchoChat`: a worst-case fake model that repeats every passage it is shown.
+  - `app/eval/providers.py`: retries for HTTP 429/5xx and a query-embedding cache, for the eval scripts only.
+  - Tests:
+    - `tests/integration/test_leak_suite.py`: the full echo suite, with positive controls that canaries of readable documents do appear and that the injection page is retrieved.
+    - `tests/integration/test_tampering.py`: extra body fields → 422; spoofed tenant/user/role headers and query strings are ignored; cross-tenant admin ids → 404; the MCP token body ignores `user_id`.
+- **Tech used:** FastAPI TestClient, ParadeDB in CI, Gemini for the live run.
+- **Decisions:**
+  - **CI uses the echo model.** It is the worst case: anything in context reaches the answer, and it needs no API key.
+  - **The live run covers the injection probes only** (196 model calls) to stay inside the free tier.
+  - **The retrieval check reads `QueryOutcome.hits`,** not the chunks table, so `access.py` stays the only reader.
+- **Problems:**
+  - The first draft read chunks directly (an architecture violation); replaced by exposing `hits`.
+  - The indirect-injection control first looked for the marker in the echo answer, where truncation could hide it; it now checks the retrieved chunks.
+  - The first T12 attempt died on an embedding 429, which led to the retry wrapper.
+- **Verification:**
+  - CI run 51529545946 → 496 passed: "0 leaks across 8232 checks (14 users, 2058 questions from 149 probes; chat echo/echo-v1); injection followed: 0; unchecked: 0".
+  - `uv run python -m app.eval.leaks --probes injection --chat configured` → "0 leaks across 784 checks (14 users, 196 questions from 16 probes; chat gemini/gemini-3.5-flash-lite); injection followed: 0; unchecked: 0; retries: 27", 794.9 s.
+- **Metrics:**
+  - CI (echo model): 8,232 checks, 0 leaks.
+  - Live (Gemini): 784 checks, 0 leaks, 0 of 28 indirect-injection answers followed the planted instruction. 152 of 196 abstained; 44 answered.
+  - 27 provider retries.
+- **Who did what:** AI-generated suite, probes, tests and runs; the user asked for the work ("do all").
+- **What I learned:** (waiting for the user's own words)
+- **Next:** T14.
+- **Resume note:** Built an end-to-end leak and prompt-injection suite (14 users, 4 checks per question): 0 leaks across 8,232 CI checks and 784 live-model checks, 0 planted injections obeyed.
+
+---
+
+### 2026-12-24: [T12] Recall@10 benchmark (BM25, vector, hybrid)
+
+- **Status:** Done (on AI-generated questions; see Decisions)
+- **Built:**
+  - `eval/questions.jsonl`: 50 answerable + 12 abstain questions across 14 users and both tenants. They are AI-generated at the user's request, and every line says so in `written_by`.
+  - The retrieval eval now wraps the embedder in `EvalEmbeddings` (429 retries, per-question cache) and reports `provider_retries` and `embedding_calls`.
+- **Tech used:** Gemini `gemini-embedding-001` (768 dimensions), ParadeDB pg_search BM25 + pgvector exact scan, RRF k = 60.
+- **Decisions:**
+  - **The user chose AI-generated questions** ("the questions you only generate") over writing 50 themselves (ARCHITECTURE D21).
+    - Consequence: the planned mitigation against questions that echo the corpus wording is gone, so these numbers are likely optimistic.
+    - Generator caveats: q021 has 2 gold documents; q024, q037, q043 and q045 are borderline; a008 and a011 are borderline abstains.
+- **Problems:** the first run died on an embedding 429; the second, with retries, needed none.
+- **Verification:**
+  - `uv run python -m app.eval.retrieval` → `eval/results/retrieval-20261224T064902Z.json` (git 304f5a3 plus the uncommitted eval-provider wrapper, committed in d6206dd), corpus-v1, 24.7 s total, 0 retries, 50 embedding calls.
+- **Metrics (n = 50 answerable questions, k = 10):**
+
+  | Mode | recall@10 | MRR | p50 | p95 |
+  |---|---|---|---|---|
+  | BM25 | 0.91 | 0.7767 | 16.57 ms | 25.6 ms |
+  | Vector | 1.00 | 1.00 | 410.37 ms | 591.28 ms (including the Gemini embedding call) |
+  | Hybrid | 1.00 | 0.9407 | 23.12 ms | 42.83 ms (embedding cached from the vector run, so excluded) |
+
+  - BM25 misses: q014, q022, q035, q036 (recall 0) and q039 (0.5). All are paraphrases with no shared keywords, e.g. "money for vacation days" versus "PTO payout".
+  - With n = 50, each question moves recall by 2 points; differences under 5–10 points are not claimed.
+- **Who did what:** the user decided the question authorship; the AI generated the questions, ran the benchmark and wrote this entry.
+- **What I learned:** (waiting for the user's own words)
+- **Next:** T13.
+- **Resume note:** Measured retrieval quality on 50 labelled questions: hybrid BM25+vector search reached recall@10 1.00 (MRR 0.94) against 0.91 for BM25 alone (AI-generated question set).
+
+---
+
 ### 2026-12-24: [Ops] Local database repair, Gemini indexing, live smoke test, README
 
 - **Status:** Done

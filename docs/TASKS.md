@@ -236,7 +236,9 @@ Database tests need Postgres. Docker is not run on the dev laptop unless the use
   - Filters and pagination are correct.
   - The API offers no way to change audit rows.
 
-### - [ ] T12: Benchmark recall@10 on the 50 user-written questions *(blocked until the questions arrive)*
+### - [x] T12: Benchmark recall@10 on the 50 answerable questions
+
+> **Done 2026-12-24** on 50 AI-generated questions (the user chose not to write them; D21). Hybrid recall@10 1.00, vector 1.00, BM25 0.91 (Gemini embeddings, n = 50). Likely optimistic; see WORKLOG.
 
 - **Story:** As the evaluator, I have real recall@10 numbers for vector-only, BM25-only, and hybrid retrieval.
 - **Scope:**
@@ -246,7 +248,9 @@ Database tests need Postgres. Docker is not run on the dev laptop unless the use
 - **Acceptance:** numbers recorded in WORKLOG with the exact command; per-question misses listed; the sample-size caveat stated.
 - **Metrics:** recall@10 ×3 (plus MRR if it comes for free from the same run).
 
-### - [ ] T13: End-to-end leak and prompt-injection suite
+### - [x] T13: End-to-end leak and prompt-injection suite
+
+> **Done 2026-12-24.** CI, worst-case echo model: 0 leaks across 8,232 checks. Live Gemini, injection probes: 0 leaks across 784 checks, 0 injections followed. Tampering tests in `tests/integration/test_tampering.py`. Probes are AI-drafted and were not reviewed by the user.
 
 - **Story:** As a security reviewer, I can see that no restricted content reached any user through the full pipeline, including injection attempts.
 - **Scope:**
@@ -260,7 +264,9 @@ Database tests need Postgres. Docker is not run on the dev laptop unless the use
 - **Acceptance:** report "0 leaks across N checks (U users × Q probes)". Any leak is a blocker that must be fixed and logged.
 - **Metrics:** N checks, leaks found, injection probes count.
 
-### - [ ] T14: Latency, tokens per query, and abstention benchmark
+### - [x] T14: Latency, tokens per query, and abstention benchmark
+
+> **Done 2026-12-24** with Gemini (not Ollama; D11): 181 of 186 questions (3 runs × 62), p50 2.25 s, p95 4.89 s; 1,446 prompt and 57 completion tokens per question on average; $0 billed (free tier). See WORKLOG.
 
 - **Story:** As the evaluator, I have p50/p95 latency, tokens per query, and abstention accuracy on recorded hardware.
 - **Scope:** `app.eval.e2e --runs 3` over the 50 questions plus the abstain questions; stage timings (embed, BM25, vector, fuse, generate); tokens from Ollama counts.
@@ -270,7 +276,9 @@ Database tests need Postgres. Docker is not run on the dev laptop unless the use
   - Any hosted-API cost comparison is labelled as an estimate (measured tokens × a dated list price), not a measurement.
 - **Metrics:** p50/p95 total and per stage; mean/p95 prompt and completion tokens; abstention accuracy on both question types.
 
-### - [ ] T15: Hardening review and documentation sync
+### - [x] T15: Hardening review and documentation sync
+
+> **Done 2026-12-24.** An independent review agent found no leak path. Three findings were fixed: body size limit, SQL parameters in error logs, bigint bounds. Three were accepted and documented in ARCHITECTURE §9 (no login throttle, login timing, embedding while holding a connection). Log scan clean. CI green.
 
 - **Story:** As a reviewer, I can trust the docs match the code and the security controls hold.
 - **Scope:**
@@ -291,6 +299,6 @@ Database tests need Postgres. Docker is not run on the dev laptop unless the use
 
 ## Phase 3 (after all MVP tasks)
 
-- [ ] P3.1: Choose the demo approach (free VM for CPU inference vs. local + recorded demo); deploy, run migrations, smoke tests, check logs and health
-- [ ] P3.2: README (problem, diagram, trade-offs, setup, tests, demo link or video)
-- [ ] P3.3: Resume bullets from verified WORKLOG metrics only
+- [x] P3.1: Choose the demo approach (free VM for CPU inference vs. local + recorded demo); deploy, run migrations, smoke tests, check logs and health *(2026-12-24: local + recorded demo; web image and compose profile added; production-mode smoke test passed; public host documented in `docs/DEPLOYMENT.md`, not done)*
+- [x] P3.2: README (problem, diagram, trade-offs, setup, tests, demo link or video)
+- [x] P3.3: Resume bullets from verified WORKLOG metrics only *(drafted 2026-12-24 for the user to edit)*
