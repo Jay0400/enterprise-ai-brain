@@ -49,6 +49,9 @@ class QueryOutcome:
     excluded_by_access: int  # tenant-wide count, independent of the question (D15)
     rrf_k: int = DEFAULT_RRF_K
     timings_ms: dict[str, float] = field(default_factory=dict)
+    hits: list[Hit] = field(default_factory=list)  # every retrieved chunk (for evaluation)
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
 
 
 def _ms(started: float) -> float:
@@ -191,4 +194,7 @@ def answer_query(
         passages=generated.passages if generated else 0,
         excluded_by_access=retrieval.excluded_by_access,
         timings_ms=timings,
+        hits=list(retrieval.hits),
+        prompt_tokens=generated.prompt_tokens if generated else None,
+        completion_tokens=generated.completion_tokens if generated else None,
     )

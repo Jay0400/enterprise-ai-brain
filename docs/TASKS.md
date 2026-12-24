@@ -285,9 +285,9 @@ Database tests need Postgres. Docker is not run on the dev laptop unless the use
 ## Stretch (only after T15, if time allows)
 
 - [ ] S1: Postgres row-level security on `chunks` as a second safety layer (check `pg_search` compatibility first)
-- [ ] S2: Hash chain on `audit_log` for tamper evidence
+- [x] S2: Hash chain on `audit_log` for tamper evidence *(done early: migration 0003, 2026-12-20; verify endpoint and button in T11)*
 - [ ] S3: Login throttling or lockout
-- [ ] S4: Optional hosted-LLM provider behind the same interface (needs an API key and approval)
+- [x] S4: Optional hosted-LLM provider behind the same interface *(done early: Groq and Gemini providers, 2026-12-20, approved by the user)*
 
 ## Phase 3 (after all MVP tasks)
 

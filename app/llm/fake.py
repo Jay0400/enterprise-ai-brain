@@ -97,6 +97,35 @@ def _terms(text: str) -> set[str]:
     return {t for t in _TOKEN.findall(text.lower()) if len(t) >= 4}
 
 
+class EchoChat:
+    """A worst-case model for leak tests (T13): it "answers" by repeating the start of every
+    passage it was given, each with its [n] marker, within the 4,000-character answer limit.
+    Anything restricted that reached the prompt would therefore reach the answer. It records
+    nothing, so it can serve thousands of calls."""
+
+    name = "echo"
+    model = "echo-v1"
+
+    def chat(
+        self, messages: Sequence[Message], *, json_schema: Mapping[str, Any] | None = None
+    ) -> ChatCompletion:
+        prompt = next((m["content"] for m in messages if m["role"] == "user"), "")
+        passages = [(int(m.group(1)), m.group(2)) for m in _PASSAGE.finditer(prompt)]
+        if not passages:
+            return ChatCompletion(
+                answer_json("insufficient_evidence", "", []), self.name, self.model, 0, 0, 1.0
+            )
+        budget = 3_900 // len(passages) - 8
+        answer = " ".join(f"{' '.join(body.split())[:budget]} [{n}]" for n, body in passages)
+        content = answer_json("answered", answer, [n for n, _ in passages])
+        return ChatCompletion(
+            content, self.name, self.model, len(prompt) // 4, len(answer) // 4, 1.0
+        )
+
+    def close(self) -> None:
+        """Nothing to release."""
+
+
 class ExtractiveChat:
     """A stand-in for a real model in end-to-end tests: it reads the passages from the prompt
     built by `app.answer.generate`, picks the one sharing the most words (four letters or more)
