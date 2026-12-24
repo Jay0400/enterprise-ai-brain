@@ -45,6 +45,7 @@ from app.core.config import load_settings
 from app.core.db import create_db_engine
 from app.core.logging import configure_logging, get_logger
 from app.eval.corpus import Document, Manifest, load_manifest
+from app.eval.providers import EvalEmbeddings
 from app.llm.fake import EchoChat
 from app.llm.provider import (
     ChatCompletion,
@@ -375,10 +376,11 @@ def main(argv: list[str] | None = None) -> int:
     engine = create_db_engine(settings)
     providers = build_providers(settings)
     chat: ChatProvider = EchoChat() if args.chat == "echo" else providers.chat
+    embedder = EvalEmbeddings(providers.embeddings)
     started = time.perf_counter()
     try:
         report = run_suite(
-            engine, chat, providers.embeddings, load_manifest(CORPUS), args.probes, progress=print
+            engine, chat, embedder, load_manifest(CORPUS), args.probes, progress=print
         )
     finally:
         providers.close()
@@ -388,7 +390,8 @@ def main(argv: list[str] | None = None) -> int:
         report,
         {
             "seconds": seconds,
-            "embedding_model": f"{providers.embeddings.name}/{providers.embeddings.model}",
+            "embedding_model": f"{embedder.name}/{embedder.model}",
+            "embedding_retries": embedder.retries,
         },
     )
     print(summary(report))

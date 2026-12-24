@@ -67,5 +67,24 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  # The Next.js UI (production build). It proxies /api/* to the app service, so the browser
+  # talks to one origin. Opt-in: `docker compose --profile web up` (default `up` is unchanged).
+  web:
+    profiles: ["web"]
+    build:
+      context: ./web
+      args:
+        API_ORIGIN: http://app:8000
+    environment:
+      API_ORIGIN: http://app:8000
+      # One-click demo sign-in on /login; leave DEMO_MODE unset for anything public.
+      DEMO_MODE: ${DEMO_MODE:-false}
+      DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:-}
+    ports:
+      - "127.0.0.1:${WEB_HOST_PORT:-3110}:3000"
+    depends_on:
+      app:
+        condition: service_healthy
+
 volumes:
   db-data:

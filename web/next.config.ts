@@ -8,6 +8,8 @@ if (!/^https?:\/\//.test(apiOrigin)) {
 }
 
 const nextConfig: NextConfig = {
+  // The Docker image (web/Dockerfile) sets NEXT_OUTPUT=standalone; `npm run start` keeps the default.
+  output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,

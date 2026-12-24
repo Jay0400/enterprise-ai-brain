@@ -37,6 +37,7 @@ from app.core.config import ConfigError, load_settings
 from app.core.db import create_db_engine
 from app.core.logging import configure_logging, get_logger
 from app.eval.corpus import CORPUS_DIR, load_manifest
+from app.eval.providers import EvalEmbeddings
 from app.llm.provider import EmbeddingProvider, embedding_model_id
 from app.llm.registry import build_embeddings
 from app.retrieval.access import AccessScope, scope_for
@@ -276,10 +277,15 @@ def main(argv: list[str] | None = None) -> int:
         logger.error("eval_setup_failed", detail=str(exc))
         return 1
     engine = create_db_engine(settings)
-    embedder, ollama = build_embeddings(settings)
+    raw_embedder, ollama = build_embeddings(settings)
+    # Cached per question (vector and hybrid share one embedding) and retried on 429/503, so
+    # latency figures for the later mode exclude the embedding call; T14 measures end to end.
+    embedder = EvalEmbeddings(raw_embedder)
     started = time.perf_counter()
     try:
         report = evaluate(engine, embedder, questions, k=args.k, rrf_k=args.rrf_k)
+        report["provider_retries"] = embedder.retries
+        report["embedding_calls"] = embedder.calls
         path = write_report(
             report,
             questions_path=args.questions,
