@@ -36,6 +36,9 @@ export async function signInAsPersona(email: string): Promise<DemoSignInResult> 
   } catch {
     return { error: "Cannot reach the API. Check that it is running." };
   }
+  if (response.status === 429) {
+    return { error: "Too many failed sign-in attempts for this account. Try again later." };
+  }
   if (response.status !== 204) {
     return { error: "Sign-in failed. Was the database seeded with DEMO_USER_PASSWORD?" };
   }

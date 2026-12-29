@@ -17,6 +17,7 @@ from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 
+from app.auth import throttle
 from app.auth.deps import CurrentUser, require_role
 from app.auth.passwords import hash_password, verify_password
 from app.auth.principal import Principal
@@ -306,6 +307,144 @@ def test_outdated_password_hash_is_upgraded_on_login(
         ).scalar_one()
     assert stored != weak
     assert verify_password(stored, PASSWORD)
+
+
+# ---- login throttling (S3) ----------------------------------------------------------------
+
+MAX_FAILURES = 5  # the default for login_max_failures
+
+
+def _fail_logins(client: TestClient, email: str, times: int) -> None:
+    for _ in range(times):
+        assert _login(client, email, "wrong-password").status_code == 401
+
+
+def _throttle_row(engine: Engine, email: str) -> Any:
+    with engine.connect() as conn:
+        return conn.execute(
+            text("SELECT failures, locked_until FROM login_throttle WHERE email_hash = :k"),
+            {"k": throttle.email_key(email)},
+        ).first()
+
+
+def test_repeated_failures_lock_the_email_even_for_the_right_password(
+    client: TestClient, tenant: SeededTenant, owner_engine: Engine
+) -> None:
+    employee = tenant.users["employee"]
+    _fail_logins(client, employee.email, MAX_FAILURES)
+
+    response = _login(client, employee.email)  # correct password, but locked
+
+    assert response.status_code == 429
+    assert _error(response) == {
+        "code": "too_many_requests",
+        "message": "Too many failed sign-in attempts. Try again in 15 minutes.",
+    }
+    assert 1 <= int(response.headers["retry-after"]) <= 15 * 60
+    assert "set-cookie" not in response.headers
+    # Locked attempts are not audited: the ledger grows by at most MAX_FAILURES per window.
+    assert (
+        _audit_rows(owner_engine, employee.id)
+        == [("auth.login_failed", {"reason": "wrong_password"})] * MAX_FAILURES
+    )
+    # The lock is per email: a colleague in the same tenant is unaffected.
+    assert _login(client, tenant.users["admin"].email).status_code == 204
+
+
+def test_unknown_and_known_emails_are_locked_the_same_way(
+    client: TestClient, tenant: SeededTenant
+) -> None:
+    known = tenant.users["employee"].email
+    unknown = f"nobody-{uuid.uuid4().hex[:6]}@test.example"
+    _fail_logins(client, known, MAX_FAILURES)
+    _fail_logins(client, unknown, MAX_FAILURES)
+
+    known_response, unknown_response = _login(client, known), _login(client, unknown)
+
+    assert known_response.status_code == unknown_response.status_code == 429
+    assert _error(known_response) == _error(unknown_response)
+    assert "retry-after" in unknown_response.headers
+
+
+def test_a_successful_login_resets_the_failure_count(
+    client: TestClient, tenant: SeededTenant, owner_engine: Engine
+) -> None:
+    email = tenant.users["employee"].email
+    _fail_logins(client, email, MAX_FAILURES - 1)
+    assert _login(client, email).status_code == 204
+    assert _throttle_row(owner_engine, email) is None
+
+    _fail_logins(client, email, MAX_FAILURES - 1)
+    assert _login(client, email).status_code == 204
+
+
+def test_failures_are_counted_under_the_email_hash_only(
+    client: TestClient, tenant: SeededTenant, owner_engine: Engine
+) -> None:
+    email = tenant.users["employee"].email
+    _fail_logins(client, email, 2)
+
+    row = _throttle_row(owner_engine, "  " + email.upper())  # normalised like the login form
+    assert row.failures == 2
+    assert row.locked_until is None
+
+
+def test_the_lock_expires_after_the_window(
+    client: TestClient, tenant: SeededTenant, owner_engine: Engine
+) -> None:
+    email = tenant.users["employee"].email
+    _fail_logins(client, email, MAX_FAILURES)
+    assert _login(client, email).status_code == 429
+
+    with owner_engine.begin() as conn:  # move the clock instead of waiting 15 minutes
+        conn.execute(
+            text(
+                "UPDATE login_throttle SET locked_until = now() - interval '1 second', "
+                "window_started_at = now() - interval '16 minutes' WHERE email_hash = :k"
+            ),
+            {"k": throttle.email_key(email)},
+        )
+
+    assert _login(client, email).status_code == 204
+    assert _throttle_row(owner_engine, email) is None
+
+
+def test_expired_rows_are_pruned_on_the_next_failure(
+    client: TestClient, owner_engine: Engine
+) -> None:
+    stale = throttle.email_key(f"stale-{uuid.uuid4().hex[:6]}@test.example")
+    with owner_engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO login_throttle (email_hash, failures, window_started_at) "
+                "VALUES (:k, 3, now() - interval '1 hour')"
+            ),
+            {"k": stale},
+        )
+
+    _fail_logins(client, f"nobody-{uuid.uuid4().hex[:6]}@test.example", 1)
+
+    with owner_engine.connect() as conn:
+        left = conn.execute(
+            text("SELECT count(*) FROM login_throttle WHERE email_hash = :k"), {"k": stale}
+        ).scalar_one()
+    assert left == 0
+
+
+def test_lockout_threshold_and_length_come_from_settings(
+    migrated_database: TestDatabase, tenant: SeededTenant
+) -> None:
+    app = _build_app(migrated_database, login_max_failures=1, login_lockout_minutes=1)
+    try:
+        with TestClient(app) as client:
+            email = tenant.users["employee"].email
+            _fail_logins(client, email, 1)
+            response = _login(client, email)
+            assert response.status_code == 429
+            assert _error(response)["message"].endswith("Try again in 1 minute.")
+            assert int(response.headers["retry-after"]) <= 60
+    finally:
+        app.state.engine.dispose()
 
 
 # ---- /api/me and the principal ------------------------------------------------------------

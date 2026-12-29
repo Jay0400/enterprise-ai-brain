@@ -16,7 +16,7 @@ from tests.integration.conftest import TestDatabase
 pytestmark = pytest.mark.integration
 
 ZERO_VECTOR = "[" + ",".join(["0"] * 768) + "]"
-HEAD = "0005"
+HEAD = "0006"
 CSRF = "c" * 43  # sessions.csrf_token needs at least 32 characters
 APP_TABLES = {
     "tenants",
@@ -28,6 +28,7 @@ APP_TABLES = {
     "chunks",
     "sessions",
     "audit_log",
+    "login_throttle",
 }
 
 

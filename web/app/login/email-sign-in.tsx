@@ -6,9 +6,13 @@ import { useId, useState, type FormEvent } from "react";
 import type { ApiError } from "@/lib/types";
 
 async function readError(response: Response): Promise<string> {
-  if (response.status === 401) {
+  if (response.status === 401 || response.status === 429) {
     const body = (await response.json().catch(() => null)) as ApiError | null;
-    return body?.error.message ?? "Incorrect email or password.";
+    const fallback =
+      response.status === 429
+        ? "Too many failed sign-in attempts. Try again later."
+        : "Incorrect email or password.";
+    return body?.error.message ?? fallback;
   }
   if (response.status === 422) return "Enter a valid email address and a password.";
   if (response.status >= 500) return "The server could not sign you in. Try again shortly.";

@@ -7,6 +7,7 @@ is never accepted as a web session.
 
 from __future__ import annotations
 
+import math
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -19,6 +20,7 @@ from sqlalchemy import Connection, text
 
 from app import mcp_server
 from app.audit.writer import record_auth_event
+from app.auth import throttle
 from app.auth.deps import CurrentUser, NotAuthenticatedError, get_engine
 from app.auth.passwords import hash_password, needs_rehash, verify_password
 from app.auth.principal import GroupKind, Role
@@ -43,6 +45,19 @@ LOGIN_FAILED = "Incorrect email or password."
 class UnsupportedMediaTypeError(AppError):
     status_code = 415
     code = "unsupported_media_type"
+
+
+class TooManyLoginAttemptsError(AppError):
+    status_code = 429
+    code = "too_many_requests"
+
+    def __init__(self, retry_after_s: int):
+        minutes = max(1, math.ceil(retry_after_s / 60))
+        unit = "minute" if minutes == 1 else "minutes"
+        super().__init__(
+            f"Too many failed sign-in attempts. Try again in {minutes} {unit}.",
+            headers={"Retry-After": str(retry_after_s)},
+        )
 
 
 class LoginRequest(BaseModel):
@@ -114,6 +129,36 @@ class _LoginFailed:
     user_id: int | None
 
 
+@dataclass(frozen=True)
+class _LoginThrottled:
+    retry_after_s: int
+
+
+def _throttled_login(
+    conn: Connection, body: LoginRequest, request: Request, settings: Settings
+) -> _LoginOk | _LoginFailed | _LoginThrottled:
+    """The login attempt behind the per-email throttle (see app.auth.throttle).
+
+    A locked email gets no password check and no audit row, so a scripted attack adds at most
+    `login_max_failures` audit rows per account per lockout window.
+    """
+    key = throttle.email_key(body.email)
+    locked_s = throttle.seconds_locked(conn, key)
+    if locked_s:
+        return _LoginThrottled(locked_s)
+    result = _attempt_login(conn, body, request, settings)
+    if isinstance(result, _LoginFailed):
+        throttle.record_failure(
+            conn,
+            key,
+            max_failures=settings.login_max_failures,
+            window_minutes=settings.login_lockout_minutes,
+        )
+    else:
+        throttle.clear(conn, key)
+    return result
+
+
 def _attempt_login(
     conn: Connection, body: LoginRequest, request: Request, settings: Settings
 ) -> _LoginOk | _LoginFailed:
@@ -165,8 +210,11 @@ def login(body: LoginRequest, request: Request) -> Response:
     settings = _settings(request)
     # The transaction commits before any 401 is raised, so failed attempts stay audited.
     with get_engine(request).begin() as conn:
-        result = _attempt_login(conn, body, request, settings)
+        result = _throttled_login(conn, body, request, settings)
 
+    if isinstance(result, _LoginThrottled):
+        logger.warning("login_throttled", retry_after_s=result.retry_after_s)
+        raise TooManyLoginAttemptsError(result.retry_after_s)
     if isinstance(result, _LoginFailed):
         # No email in logs: it is personal data. The audit row identifies known users.
         logger.info("login_failed", reason=result.reason, user_id=result.user_id)

@@ -27,6 +27,7 @@ _CODES_BY_STATUS: dict[int, str] = {
     413: "payload_too_large",
     415: "unsupported_media_type",
     422: "validation_error",
+    429: "too_many_requests",
     500: "internal_error",
     503: "service_unavailable",
 }
@@ -38,9 +39,17 @@ class AppError(Exception):
     status_code: int = 500
     code: str = "internal_error"
 
-    def __init__(self, message: str, *, status_code: int | None = None, code: str | None = None):
+    def __init__(
+        self,
+        message: str,
+        *,
+        status_code: int | None = None,
+        code: str | None = None,
+        headers: dict[str, str] | None = None,
+    ):
         super().__init__(message)
         self.message = message
+        self.headers = headers or {}
         if status_code is not None:
             self.status_code = status_code
         if code is not None:
@@ -74,7 +83,9 @@ def _phrase(status_code: int) -> str:
 
 async def _handle_app_error(request: Request, exc: Exception) -> JSONResponse:
     err = cast(AppError, exc)  # handler is registered for AppError only
-    return error_response(err.status_code, err.code, err.message, _request_id(request))
+    response = error_response(err.status_code, err.code, err.message, _request_id(request))
+    response.headers.update(err.headers)
+    return response
 
 
 async def _handle_http_exception(request: Request, exc: Exception) -> JSONResponse:

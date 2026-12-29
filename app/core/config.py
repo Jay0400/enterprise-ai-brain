@@ -29,6 +29,11 @@ class Settings(BaseSettings):
     # Secure by default; set SESSION_COOKIE_SECURE=false only for plain-HTTP local development.
     session_cookie_secure: bool = True
 
+    # Login throttling (stretch S3): this many failed sign-ins for one email within the window
+    # lock that email for the same number of minutes (429 with Retry-After).
+    login_max_failures: int = Field(default=5, ge=1, le=100)
+    login_lockout_minutes: int = Field(default=15, ge=1, le=24 * 60)
+
     # Which services generate answers and embeddings (see docs/ARCHITECTURE.md section 2).
     # Unset means: groq if GROQ_API_KEY is set, else gemini if GEMINI_API_KEY is set, else
     # ollama. Embeddings: gemini if GEMINI_API_KEY is set, else ollama (Groq has no embeddings

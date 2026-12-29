@@ -23,6 +23,11 @@ def _add_test_routes(app: FastAPI) -> None:
     def raise_app_error() -> None:
         raise AppError("Document not found.", status_code=404, code="not_found")
 
+    def raise_with_headers() -> None:
+        raise AppError(
+            "Slow down.", status_code=429, code="too_many_requests", headers={"Retry-After": "30"}
+        )
+
     def raise_unexpected() -> None:
         raise RuntimeError("internal detail that must stay server-side")
 
@@ -30,6 +35,7 @@ def _add_test_routes(app: FastAPI) -> None:
         return {"ok": body.question}
 
     app.add_api_route("/_test/app-error", raise_app_error, methods=["GET"])
+    app.add_api_route("/_test/app-error-headers", raise_with_headers, methods=["GET"])
     app.add_api_route("/_test/boom", raise_unexpected, methods=["GET"])
     app.add_api_route("/_test/strict", strict_body, methods=["POST"])
 
@@ -59,6 +65,13 @@ def test_app_error_uses_standard_shape_and_status(client: TestClient) -> None:
     error = _assert_error_shape(response.json(), "not_found")
     assert error["message"] == "Document not found."
     assert response.headers["X-Request-ID"] == error["request_id"]
+
+
+def test_app_error_headers_reach_the_response(client: TestClient) -> None:
+    response = client.get("/_test/app-error-headers")
+    assert response.status_code == 429
+    assert _assert_error_shape(response.json(), "too_many_requests")["message"] == "Slow down."
+    assert response.headers["Retry-After"] == "30"
 
 
 def test_unknown_route_returns_standard_404(client: TestClient) -> None:
