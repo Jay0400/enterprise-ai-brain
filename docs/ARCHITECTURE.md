@@ -1,7 +1,7 @@
 # Architecture: Enterprise AI Brain (core)
 
 **Status:** Approved 2026-12-04; updated during Phase 2
-**Last updated:** 2026-12-24 (T12–T15 and Phase 3: AI-generated question set, eval provider retries, leak suite, end-to-end benchmark, web container image)
+**Last updated:** 2026-12-29 (stretch S3: per-email login throttling, migration 0006, D22)
 
 ## 1. Design principles
 
@@ -209,6 +209,7 @@ erDiagram
 | `documents` | `id` (uuid), `tenant_id`, `external_id`, `title`, `filename`, `mime_type`, `sha256`, `size_bytes` (≤ 5 MB), `acl_set_id`, `uploaded_by`, `created_at`, `updated_at`, `ingest_key`, `ingested_at` (0004; set together, NULL until chunked) | Unique (`tenant_id`, `sha256`) and (`tenant_id`, `external_id`); `external_id` holds the corpus document id. The ACL set and uploader must belong to the same tenant (composite foreign keys) |
 | `chunks` | `id` (bigint), `document_id`, `tenant_id`, `acl_set_id`, `ordinal`, `content`, `heading_path`, `page`, `char_start`, `char_end`, `embedding vector(768)`, `embedding_model` | (`document_id`, `tenant_id`, `acl_set_id`) is a foreign key to the document's with `ON UPDATE CASCADE ON DELETE CASCADE`: a chunk cannot carry different access from its document, and changing the document's access moves every chunk in the same statement. `0 ≤ char_start < char_end`. B-tree on (`tenant_id`, `acl_set_id`); BM25 index `chunks_search_idx` (migration 0004, see section 5) |
 | `sessions` | `id`, `token_hash` (32 bytes), `user_id`, `csrf_token`, `created_at`, `expires_at`, `revoked_at`, `scope` (`web` \| `mcp`, default `web`; migration 0005) | Only the hash of the token is stored. The web API accepts only `web` sessions and the MCP server only `mcp` ones (D20) |
+| `login_throttle` | `email_hash` (32-byte SHA-256 of the lowercased email, primary key), `failures`, `window_started_at`, `locked_until` (migration 0006, S3) | Failed sign-ins per email; no foreign key, so unknown emails are counted the same way as real accounts. Rows whose window and lock have ended are pruned on the next failure (D22) |
 | `audit_log` | `id` (bigint identity), `tenant_id`, `user_id`, `event_type`, `occurred_at`, `request_id`, `question`, `status`, `answer`, `retrieved_chunk_ids bigint[]`, `cited_chunk_ids bigint[]`, `timings_ms jsonb`, `prompt_tokens`, `completion_tokens`, `model`, `details jsonb` | `event_type`: `query`, `admin.document_upload`, `admin.document_access_change`, `admin.document_delete`, `admin.user_change`, since migration `0002` (T04) `auth.login_success`, `auth.login_failed`, `auth.logout`, since `0004` (T05) `ingest.document` (bulk ingest; no user), and since `0005` (T10) `admin.group_change`. Query rows have `status` `answered`, `insufficient_evidence`, `error`, or `searched` (an MCP search: passages, no answer) |
 
 **Database roles (created by `python -m app.db.manage setup`):**
@@ -217,7 +218,7 @@ erDiagram
 |---|---|---|
 | Postgres superuser | `setup` / `bootstrap` only | Creates the two roles, the `vector` and `pg_search` extensions, and schema `app` (owned by `brain_owner`); sets each role's `search_path` to `app, public` |
 | `brain_owner` | Migrations (Alembic, version table in `app`) and the seed | Owns every table. Not a superuser |
-| `brain_app` | The running application and the bulk ingest | No DDL (cannot create, alter or drop tables, or disable triggers). Grants: `tenants` SELECT; `users` SELECT, INSERT, UPDATE; `groups` and `acl_sets` SELECT, INSERT; `user_groups` SELECT, INSERT, DELETE; `documents` and `sessions` SELECT, INSERT, UPDATE, DELETE; `chunks` SELECT, INSERT, DELETE; `audit_log` SELECT, INSERT |
+| `brain_app` | The running application and the bulk ingest | No DDL (cannot create, alter or drop tables, or disable triggers). Grants: `tenants` SELECT; `users` SELECT, INSERT, UPDATE; `groups` and `acl_sets` SELECT, INSERT; `user_groups` SELECT, INSERT, DELETE; `documents`, `sessions` and `login_throttle` SELECT, INSERT, UPDATE, DELETE; `chunks` SELECT, INSERT, DELETE; `audit_log` SELECT, INSERT |
 
 The app never receives the owner or superuser credentials: `AdminSettings` (setup CLI only) rejects a `DATABASE_URL` that is not `brain_app` and a `MIGRATION_DATABASE_URL` that is not `brain_owner`.
 
@@ -247,7 +248,7 @@ Status codes: 400 (malformed request), 401 (not logged in or bad credentials), 4
 
 | Method and path | Role | Request | Response |
 |---|---|---|---|
-| `POST /api/auth/login` | public | `{email, password}` (JSON only; other content types get 415) | 204 + session cookie; the same generic 401 for unknown email, wrong password and inactive user |
+| `POST /api/auth/login` | public | `{email, password}` (JSON only; other content types get 415) | 204 + session cookie; the same generic 401 for unknown email, wrong password and inactive user; 429 `too_many_requests` with `Retry-After` (seconds) once the email is locked (S3, D22), for known and unknown emails alike |
 | `POST /api/auth/logout` | any (CSRF) | — | 204; the session is revoked in the database and the cookie cleared |
 | `GET /api/me` | any | — | `{user_id, email, name, role, tenant: {slug, name}, groups: [{slug, name, kind}], csrf_token, session_expires_at}`; `Cache-Control: no-store` |
 | `POST /api/query` | any (CSRF) | `{question}` (1–1000 chars, stripped; `extra="forbid"`) | `{status, answer, citations: [{n, chunk_id, document_id, title, heading_path, page, char_start, char_end, text, highlights: [[start, end]], bm25_rank, vector_rank, rrf_score}], abstain_reason, request_id, audit_id, model, retrieved, passages, excluded_by_access, rrf_k, timings_ms: {access, bm25, embed, vector, fuse, fetch, retrieve, llm, total}}`; `Cache-Control: no-store`; 503 when the embedding or chat provider fails (an `error` audit row is still written) |
@@ -294,10 +295,12 @@ Status codes: 400 (malformed request), 401 (not logged in or bad credentials), 4
 | Oversized request bodies (FastAPI buffers JSON before auth runs) | `BodyLimitMiddleware` (T15): 64 KiB for every route, 5 MB + 1 byte for the streaming upload route; standard JSON 413 | `tests/unit/test_errors_and_middleware.py` |
 | SQL parameters in error logs | Engine `hide_parameters=True`; `OperationalError` and pool timeouts become 503 with only the error class logged (T15) | Same test file (login with the database down logs no email) |
 | Ids beyond Postgres `bigint` (500 from SQL) | Path, query, body and cursor integers bounded to `2**63 - 1` (T15) | Cursor tests in `tests/unit/test_blast_radius.py` |
+| Password guessing, and audit-ledger growth from scripted failed logins | Per-email throttle (S3, D22): `LOGIN_MAX_FAILURES` (default 5) failures within `LOGIN_LOCKOUT_MINUTES` (default 15) lock the email for that long. Locked attempts get 429 before any password check and write no audit row, so each account adds at most 5 failed-login rows per 15 minutes | Throttling tests in `tests/integration/test_auth_api.py`; `tests/unit/test_login_throttle.py` |
 
 **T15 review (2026-12-24, independent read-only review agent; findings verified in code before acting).** No cross-tenant or cross-group path, SQL injection or prompt-injection path was found. The three rows above were fixed. Known and accepted for the MVP, not fixed:
 
-- **No login throttling** (stretch S3). Each failed login for a known email appends an audit row under the tenant's chain lock, so a scripted attack grows the ledger without bound. `GET /api/audit/verify` recomputes the chain in one statement under the 5 s timeout and would eventually fail. Fix with S3 plus incremental verification from a stored checkpoint.
+- ~~No login throttling~~ **Fixed 2026-12-29 by S3** (row above). Failed-login audit rows per account are now bounded, but `GET /api/audit/verify` still recomputes the whole chain in one statement under the 5 s timeout; incremental verification from a stored checkpoint remains a follow-up for a long-lived ledger.
+- **Lockout as denial of service (S3 trade-off).** Anyone who knows a user's email can keep that account locked by failing 5 times every 15 minutes. Accepted for the demo: the lock is temporary, and the alternative (a per-IP limit) needs a trusted `X-Forwarded-For` from the Next.js proxy, which this deployment does not configure. A spray of made-up emails adds one small row per email per window; expired rows are pruned.
 - **Login timing** differs slightly between unknown and known emails (the known-email path also writes the failed-login audit row). Seeded emails are public in the corpus manifest anyway.
 - **The query embedding runs while a pooled connection is open** (`answer_query`, and the MCP path inside a transaction). With a pool of 5 + 5 and a 20 s provider timeout, about 10 concurrent slow embeddings can exhaust the pool, and other requests then get 503 after 5 s. Fix: embed before taking the connection.
 - **By design:**
@@ -371,6 +374,7 @@ Status codes: 400 (malformed request), 401 (not logged in or bad credentials), 4
 | D19 | Keyset (cursor) pagination with opaque base64 JSON cursors (T10, T11) | OFFSET pagination | Stable under concurrent inserts (the audit log grows constantly) and O(page) cost |
 | D20 | MCP server over stdio with a hand-written JSON-RPC loop and `mcp`-scoped session tokens | The official `mcp` Python SDK (a new dependency tree); reusing web cookies | Four methods do not justify the dependency; scoped tokens keep a leaked MCP token from becoming a browser session and let the user revoke MCP access alone |
 | D21 | Evaluation questions AI-generated at the user's request (2026-12-24), labelled in `written_by` | 50 user-written questions (the Phase 1 plan) | The user chose not to write them. Trade-off: recall and abstention numbers are likely optimistic and must be reported as measured on an AI-generated set |
+| D22 | Per-email login throttle in Postgres (`login_throttle`, keyed by the email's SHA-256; transaction advisory lock per email) (S3, 2026-12-29) | In-memory counter in the API process; per-IP limit; permanent lockout | Survives restarts and works with several API workers; needs no new dependency; the hash keeps typed-in emails of non-users out of the database; identical behaviour for unknown and known emails keeps account existence hidden. Cost: one more table and a lock per login attempt, and the DoS trade-off in section 9 |
 | D16 | Deterministic hashing embedder for CI (`app/llm/fake.py`), never selectable by settings (T05) | Calling a real provider in CI | No API key or network in CI; leak and ranking tests are reproducible. The real provider is covered by an opt-in `live` test |
 
 ## 15. Facts to verify during Phase 2

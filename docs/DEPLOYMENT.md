@@ -14,6 +14,7 @@ Copy `.env.example` to `.env` and replace every `change-me`. The app validates i
 | `SEED_USER_PASSWORD` | `migrate` | Password of the seeded demo users |
 | `GEMINI_API_KEY` or `GROQ_API_KEY` | `app` | Chooses the cloud provider automatically; `LLM_PROVIDER` / `EMBEDDING_PROVIDER` override |
 | `SESSION_COOKIE_SECURE` | `app` | Default `true`. Set `false` only for plain-HTTP local runs |
+| `LOGIN_MAX_FAILURES`, `LOGIN_LOCKOUT_MINUTES` | `app` | Optional. Defaults 5 and 15: failed sign-ins per email before a lockout, and its length in minutes |
 | `DEMO_MODE`, `DEMO_USER_PASSWORD` | `web` | One-click demo sign-in on `/login`. Leave unset on any public host |
 | `APP_HOST_PORT`, `WEB_HOST_PORT`, `DB_HOST_PORT` | compose | Host ports, bound to 127.0.0.1 only (defaults 8010, 3110, 15432) |
 
@@ -59,4 +60,4 @@ cd web && npm ci && npm run build && npm run start   # UI on http://localhost:31
    - Leave `DEMO_MODE` off, or reset the seeded passwords.
    - Rotate the provider key.
    - Remember that questions and retrieved passages are sent to the model provider (ARCHITECTURE D11).
-   - Add login throttling (stretch task S3).
+   - Login throttling is on by default (S3: 5 failed sign-ins per email in 15 minutes lock that email for 15 minutes). A per-IP limit at the proxy or host is still worth adding, because the per-email lock can be triggered on purpose (ARCHITECTURE §9).

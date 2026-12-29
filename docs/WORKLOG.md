@@ -4,6 +4,34 @@ Newest entry first. Only what actually happened. Metrics come from real command 
 
 ---
 
+### 2026-12-29: [S3] Login throttling
+
+- **Status:** Done
+- **Built:**
+  - Migration 0006: a `login_throttle` table keyed by the SHA-256 of the lowercased email (failures, window start, lock end). `brain_app` gets SELECT, INSERT, UPDATE, DELETE.
+  - `app/auth/throttle.py` and the login endpoint: 5 failed sign-ins for one email within 15 minutes lock that email for 15 minutes. While locked, login returns 429 `too_many_requests` with `Retry-After`, before any password check and without an audit row. A successful login clears the count; expired rows are pruned on the next failure. Limits are configurable (`LOGIN_MAX_FAILURES`, `LOGIN_LOCKOUT_MINUTES`).
+  - `AppError` can now carry response headers. The web sign-in form and the demo sign-in action show the lockout message.
+  - Tests: 7 integration tests (lock even with the right password, unknown and known emails locked identically, reset on success, hash-only storage, lock expiry, pruning, settings) and 7 unit tests (email key, message rounding, error headers).
+- **Tech used:** PostgreSQL (`INSERT ... ON CONFLICT`, `pg_advisory_xact_lock`), FastAPI, SQLAlchemy `text()`, pydantic-settings, Next.js.
+- **Decisions:**
+  - Per-email throttle stored in Postgres (D22). Rejected an in-memory counter (lost on restart, wrong with several workers) and a per-IP limit (needs a trusted `X-Forwarded-For` from the Next.js proxy, not configured).
+  - Unknown emails are throttled exactly like real accounts, so the 429 does not reveal which accounts exist. Emails are stored only as hashes.
+  - Temporary lock rather than a permanent lockout. Accepted trade-off: someone who knows an email can keep that account locked (ARCHITECTURE §9).
+  - The user asked for S3 on 2026-12-29; a public deployment is undecided.
+- **Problems:** none in CI. The migration first imported `APP_ROLE` from app code; changed to a fixed constant like 0001 so migrations do not change with app code.
+- **Verification:**
+  - `uv run ruff format .` (2 files reformatted), `uv run ruff check .` (all checks passed), `uv run mypy .` (no issues, 121 source files), `uv run pytest tests/unit -q`: 234 passed.
+  - `web/`: `npm run lint` and `npm run typecheck`: both exit 0.
+  - GitHub Actions run 52487072475 on `wip/s3-login-throttle`: all 3 jobs green; `517 passed, 5 deselected`; leak suite (echo model) 0 leaks across 8,232 checks; leak matrix 0 leaks in BM25, vector and hybrid modes.
+  - Not run against the live server: the local API was stopped before this task.
+- **Metrics:** failed-login audit rows per account bounded at 5 per 15 minutes (by design, asserted in `test_repeated_failures_lock_the_email_even_for_the_right_password`). Tests in CI: 517 (was 503). Latency added per login: not measured.
+- **Who did what:** The user chose to do S3. AI wrote the design, code, tests and docs.
+- **What I learned:** (waiting for the user's own words)
+- **Next:** the user's "What I learned" entries; rotate the Gemini key; optional public deployment (`docs/DEPLOYMENT.md`).
+- **Resume note:** Added per-email login throttling (Postgres-backed, 429 with Retry-After, identical for unknown and known emails) that bounds failed-login audit rows to 5 per account per 15 minutes; 517 tests green in CI.
+
+---
+
 ### 2026-12-24: [P3.1–P3.3] Deployment approach, web image, production smoke test, README, resume bullets
 
 - **Status:** Done (local deployment plus a recorded demo; a public host is documented, not done)

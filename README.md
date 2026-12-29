@@ -2,7 +2,7 @@
 
 A permission-aware question-answering service over company documents. Every answer comes only from documents the asking user may read, cites its sources inline, or says there is not enough evidence; every question lands in a tamper-evident audit log.
 
-> **Status:** all MVP tasks (T00–T15) are done; see [docs/TASKS.md](docs/TASKS.md). It runs locally, with a [45-second demo video](docs/media/demo-45s.mp4). There is no public deployment ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) describes the path).
+> **Status:** all MVP tasks (T00–T15) and the login-throttling stretch task (S3) are done; see [docs/TASKS.md](docs/TASKS.md). It runs locally, with a [45-second demo video](docs/media/demo-45s.mp4). There is no public deployment ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) describes the path).
 
 ## The problem
 
@@ -45,6 +45,7 @@ Full design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Scope: [docs/PRD.md](
 | Company-wide "restricted chunks" count | A per-question count | A per-question count would let users probe for hidden topics |
 | Hand-written stdio JSON-RPC for MCP | The MCP SDK | Four methods do not justify a new dependency tree |
 | Cloud models (Gemini default) with Ollama optional | Local models only | Local inference was too slow on the dev laptop; trade-off: passages leave the machine |
+| Per-email login throttle in Postgres (5 failures / 15 min → 429) | In-memory or per-IP limits | Works across restarts and workers, hides which emails exist, and bounds audit-log growth; trade-off: an account can be locked out on purpose |
 
 ## Verified results
 
@@ -76,7 +77,7 @@ The questions are **AI-generated** (the project owner chose not to write them), 
 
 Answer correctness is **not measured**: no human grading was done.
 
-**Tests.** 503 tests pass in CI: unit tests plus integration tests on a real ParadeDB service container.
+**Tests.** 517 tests pass in CI (2026-12-29): unit tests plus integration tests on a real ParadeDB service container.
 
 ## Live verification
 
